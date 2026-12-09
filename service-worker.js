@@ -1,5 +1,5 @@
-/* Cumie Darat service worker: keeps the app shell available offline. Map tiles, search and routes always come from the network. */
-var CACHE_VERSION = 'cd-v0.3.1';
+/* Cumie Darat service worker: network first, cached app shell as offline fallback. Map tiles, search and routes always come from the network. */
+var CACHE_VERSION = 'cd-v0.3.2';
 var SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/core/geo.js', 'js/core/live.js', 'vendor/nostr-crypto.js',
   'vendor/maplibre/maplibre-gl-csp.js', 'vendor/maplibre/maplibre-gl-csp-worker.js', 'vendor/maplibre/maplibre-gl.css', 'manifest.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
@@ -16,5 +16,9 @@ self.addEventListener('fetch', function (e) {
     e.respondWith(fetch(e.request).catch(function () { return caches.match('index.html'); }));
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || fetch(e.request); }));
+  // Network first, so a new release never mixes with old cached files; the cache is only the offline fallback.
+  e.respondWith(fetch(e.request).then(function (r) {
+    if (r && r.ok && r.type === 'basic') { var copy = r.clone(); caches.open(CACHE_VERSION).then(function (c) { c.put(e.request, copy); }); }
+    return r;
+  }).catch(function () { return caches.match(e.request, { ignoreSearch: true }); }));
 });
