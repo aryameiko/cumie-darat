@@ -93,8 +93,13 @@
   }
 
   /* ---------------- my location ---------------- */
-  var meEl = document.createElement('div'); meEl.className = 'me-dot'; meEl.innerHTML = '<span class="hd" hidden></span>';
-  var meMarker = new maplibregl.Marker({ element: meEl });
+  var meEl = document.createElement('div'); meEl.className = 'me-mk';
+  function renderMeMarker() {
+    var hd = meEl.querySelector('.hd'), hidden = !hd || hd.hidden, rot = hd ? hd.style.transform : '';
+    meEl.innerHTML = '<span class="hd"' + (hidden ? ' hidden' : '') + ' style="transform:' + rot + '"></span>' + avHTML(profile ? { e: profile.e, c: profile.c } : null) + '<span class="lb">Saya</span>';
+  }
+  renderMeMarker();
+  var meMarker = new maplibregl.Marker({ element: meEl, anchor: 'top', offset: [0, -22] });
   var watchId = null, firstFix = true;
   function startGPS() {
     if (!('geolocation' in navigator)) { toast('Perangkat ini tidak punya GPS/lokasi.'); return; }
@@ -109,7 +114,7 @@
       spd: c.speed != null && c.speed >= 0 ? +(c.speed * 3.6).toFixed(1) : null,
       hdg: c.heading != null && !isNaN(c.heading) && c.speed > 0.7 ? Math.round(c.heading) : (me.pos && me.pos.hdg), t: p.timestamp || Date.now() };
     meMarker.setLngLat([me.pos.lon, me.pos.lat]); if (!meMarker._map) meMarker.addTo(map);
-    var hd = meEl.firstChild; hd.hidden = me.pos.hdg == null; if (me.pos.hdg != null) hd.style.transform = 'rotate(' + me.pos.hdg + 'deg)';
+    var hd = meEl.querySelector('.hd'); hd.hidden = me.pos.hdg == null; if (me.pos.hdg != null) hd.style.transform = 'rotate(' + me.pos.hdg + 'deg)';
     $('btnLocate').classList.add('on');
     if (firstFix) { firstFix = false; if (!view) map.jumpTo({ center: [me.pos.lon, me.pos.lat], zoom: 15 }); sendLive(); }
     if (nav) navTick(); else if (me.follow) map.easeTo({ center: [me.pos.lon, me.pos.lat], duration: 500 });
@@ -261,7 +266,7 @@
   function closeModal() { $('modal').hidden = true; }
 
   /* ---------------- profile ---------------- */
-  function renderMeBtn() { var b = $('btnMe'); b.textContent = profile ? profile.e : '🙂'; b.style.background = profile ? profile.c : '#ccc'; }
+  function renderMeBtn() { if (typeof renderMeMarker === 'function') renderMeMarker(); var b = $('btnMe'); b.textContent = profile ? profile.e : '🙂'; b.style.background = profile ? profile.c : '#ccc'; }
   function profileForm(first) {
     var pr = profile || { name: '', e: EMOJIS[0], c: COLORS[0], share: true, offline: false };
     var sel = { e: pr.e, c: pr.c };
@@ -358,7 +363,7 @@
       if (!m) {
         var el = document.createElement('div'); el.className = 'pm';
         el.addEventListener('click', function (e) { e.stopPropagation(); openPerson(k); });
-        m = markers[k] = new maplibregl.Marker({ element: el, anchor: 'top' });
+        m = markers[k] = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -19] });
       }
       var el2 = m.getElement();
       el2.innerHTML = avHTML(p.av) + '<span class="lb">' + esc(p.name) + '</span>';
