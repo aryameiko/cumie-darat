@@ -121,5 +121,22 @@ body.navigating .nav-banner { top: calc(10px + var(--st)); }
 .me-mk { position: relative; display: flex; flex-direction: column; align-items: center; }
 .me-mk .av { width: 44px; height: 44px; font-size: 25px; border: 3px solid #fff; box-shadow: 0 0 0 5px rgba(26,115,232,.35), 0 2px 6px rgba(0,0,0,.4); }
 .me-mk .lb { margin-top: 3px; background: #1a73e8; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 8px; }
-.me-mk .hd { position: absolute; left: 50%; top: 0; width: 44px; height: 44px; margin-left: -22px; transform-origin: 50% 50%; z-index: -1; }
-.me-mk .hd::before { content: ''; position: absolute; left: 50%; top: -15px; margin-left: -9px; border: 9px solid transparent; border-bottom: 16px solid #1a73e8; border-top: 0; }
+.me-mk .hd, .pm .hd { position: absolute; left: 50%; top: 0; width: 44px; height: 44px; margin-left: -22px; transform-origin: 50% 50%; z-index: -1; }
+.me-mk .hd::before, .pm .hd::before { content: ''; position: absolute; left: 50%; top: -15px; margin-left: -9px; border: 9px solid transparent; border-bottom: 16px solid #1a73e8; border-top: 0; }
+
+.pm { position: relative; }
+.pm .hd { width: 38px; height: 38px; margin-left: -19px; }
+.pm .hd::before { border-bottom-color: rgba(0,0,0,.55); }
+.av .sw, .av .em { display: inline-block; line-height: 1; }
+.av .em { transition: transform .35s; }
+.av.right .em { transform: scaleX(-1); }
+.av.moving .sw { animation: swim .9s ease-in-out infinite; }
+@keyframes swim { 0%, 100% { transform: rotate(-9deg) translateX(-1px); } 50% { transform: rotate(9deg) translateX(1px); } }
+@media (prefers-reduced-motion: reduce) { .av.moving .sw { animation: none; } }
+.emojis button { font-size: 24px; }
+.field select { width: 100%; height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; background: var(--card); color: var(--fg); font: inherit; }
+.toll { margin: 6px 0; padding: 8px 12px; border-radius: 12px; background: rgba(241,196,15,.16); font-size: 14px; }
+.toll.ok { background: rgba(39,174,96,.12); }
+.opts { display: flex; gap: 6px; margin: 6px 0 8px; }
+.opts button { flex: 1; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; border: 1px solid var(--line); background: transparent; border-radius: 12px; padding: 8px 10px; font-size: 13px; text-align: left; }
+.opts button.on { border-color: var(--brand); background: rgba(14,124,134,.1); }

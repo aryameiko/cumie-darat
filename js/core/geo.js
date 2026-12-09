@@ -77,11 +77,36 @@
     bike: { label: 'Sepeda', icon: '🚲', path: 'routed-bike' },
     foot: { label: 'Jalan', icon: '🚶', path: 'routed-foot' }
   };
-  function routeUrl(base, mode, a, b) {
+  /** opts.noToll → exclude=toll (OSRM car profile class). */
+  function routeUrl(base, mode, a, b, opts) {
     var md = MODES[mode] || MODES.car;
     return base + '/' + md.path + '/route/v1/driving/' + a.lon.toFixed(6) + ',' + a.lat.toFixed(6) + ';' + b.lon.toFixed(6) + ',' + b.lat.toFixed(6) +
-      '?overview=full&geometries=geojson&steps=true&alternatives=false';
+      '?overview=full&geometries=geojson&steps=true&alternatives=false' + (opts && opts.noToll ? '&exclude=toll' : '');
   }
+  /** Metres of the route on toll roads, from OSRM intersection classes (each step counted by the class of its first intersection, split evenly). */
+  function tollMetres(steps) {
+    var m = 0, stretches = 0, inToll = false;
+    (steps || []).forEach(function (s) {
+      var xs = s.intersections || [], n = xs.length || 1, tolled = 0;
+      xs.forEach(function (x) { if (x.classes && x.classes.indexOf('toll') >= 0) tolled++; });
+      var t = tolled > 0;
+      if (t) { m += s.distance * (xs.length ? tolled / n : 1); if (!inToll) stretches++; }
+      inToll = t;
+    });
+    return { m: m, stretches: stretches };
+  }
+  /**
+   * Rough toll estimate (Rupiah). Indonesian tolls charge per section, not per km; this uses an average
+   * of about Rp 1.000/km for Golongan I with at least Rp 10.000 per toll stretch, rounded to Rp 500.
+   * Golongan II–III ×1,5, IV–V ×2 (approximate BPJT ratios). Always shown as an estimate.
+   */
+  var TOLL = { perKm: 1000, minStretch: 10000, gol: { 1: 1, 2: 1.5, 3: 1.5, 4: 2, 5: 2 } };
+  function tollCost(t, gol) {
+    if (!t || t.m < 200) return 0;
+    var base = Math.max(t.m / 1000 * TOLL.perKm, t.stretches * TOLL.minStretch) * (TOLL.gol[gol || 1] || 1);
+    return Math.round(base / 500) * 500;
+  }
+  function rupiah(n) { return 'Rp ' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   /** Distance in metres from point p to the polyline coords ([[lon,lat],...]); flat approximation, fine for < 50 km. */
   function distToLine(p, coords) {
     var best = Infinity, k = Math.cos(rad(p.lat)) * 111320, ky = 110540;
@@ -93,5 +118,5 @@
     }
     return best;
   }
-  return { dist: dist, bearing: bearing, fmtDist: fmtDist, fmtDur: fmtDur, ago: ago, stepText: stepText, MODES: MODES, routeUrl: routeUrl, distToLine: distToLine };
+  return { tollMetres: tollMetres, tollCost: tollCost, rupiah: rupiah, TOLL: TOLL, dist: dist, bearing: bearing, fmtDist: fmtDist, fmtDur: fmtDur, ago: ago, stepText: stepText, MODES: MODES, routeUrl: routeUrl, distToLine: distToLine };
 });

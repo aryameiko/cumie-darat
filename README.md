@@ -4,13 +4,15 @@ Aplikasi peta (PWA) seperti peta navigasi biasa, ditambah **obrolan** dan **posi
 
 Live: https://aryameiko.github.io/cumie-darat/
 
-## Fitur (v0.1)
+## Fitur (v0.2)
 - Peta darat (MapLibre GL + OpenFreeMap, data OpenStreetMap), tombol lokasi saya + mode ikuti.
 - Cari tempat/alamat (Photon), tekan lama di peta untuk memilih titik.
 - Rute mobil, motor, sepeda, jalan kaki (OSRM di routing.openstreetmap.de), petunjuk belokan berbahasa Indonesia, mode navigasi dengan hitung ulang rute otomatis.
 - Semua pengguna online terlihat di peta (bisa disembunyikan di profil, atau mode tidak terlihat).
 - Obrolan umum + obrolan pribadi terenkripsi ujung-ke-ujung, kirim lokasi, blokir pengguna.
-- Profil: nama panggilan, avatar emoji, warna. Tanpa server sendiri: posisi & pesan lewat relay Nostr publik (diadaptasi dari MEIKO Fleet & Chat).
+- Avatar hewan laut (cumi, gurita, hiu, ikan, lumba-lumba, paus, kepiting, dll.) yang meluncur halus, menghadap arah gerak, dan bergoyang saat bergerak.
+- Rute per kendaraan: motor otomatis menghindari tol; mobil menampilkan pilihan lewat tol vs tanpa tol beserta perkiraan biaya tol (rata-rata ±Rp 1.000/km, minimal Rp 10.000 per ruas, golongan diatur di profil).
+- Profil: nama panggilan, hewan laut, warna, golongan kendaraan. Tanpa server sendiri: posisi & pesan lewat relay Nostr publik (diadaptasi dari MEIKO Fleet & Chat).
 
 ## Struktur
 - `js/core/geo.js` jarak, format, teks belokan; `js/core/live.js` klien relay terenkripsi. Keduanya bisa diuji di Node.

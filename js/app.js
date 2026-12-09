@@ -16,7 +16,10 @@
     liveEveryMs: 15000
   }, window.CD_CONFIG || {});
   var PEER_TTL = 3 * 60 * 1000, PEER_STALE = 75 * 1000;
-  var EMOJIS = ['🦑', '😀', '😎', '🧕', '👨', '👩', '🧑‍🦱', '👦', '👧', '🧔', '👵', '🐱', '🐶', '🐼', '🦊', '🐯', '🏍️', '🚗', '🚲', '⚽', '🎒', '⭐'];
+  var EMOJIS = ['🦑', '🐙', '🦈', '🐟', '🐠', '🐡', '🐬', '🐳', '🐋', '🦀', '🦞', '🦐', '🦪', '🐢', '🦭', '🪼', '🐚', '🐧'];
+  var SEA_NAMES = { '🦑': 'Cumi', '🐙': 'Gurita', '🦈': 'Hiu', '🐟': 'Ikan', '🐠': 'Ikan tropis', '🐡': 'Buntal', '🐬': 'Lumba-lumba', '🐳': 'Paus', '🐋': 'Paus biru',
+    '🦀': 'Kepiting', '🦞': 'Lobster', '🦐': 'Udang', '🦪': 'Tiram', '🐢': 'Penyu', '🦭': 'Anjing laut', '🪼': 'Ubur-ubur', '🐚': 'Kerang', '🐧': 'Penguin' };
+  function seaEmoji(e) { return EMOJIS.indexOf(e) >= 0 ? e : '🐟'; }
   var COLORS = ['#0e7c86', '#1a73e8', '#8e44ad', '#e84393', '#d63031', '#e67e22', '#f1c40f', '#27ae60', '#2d3436', '#6d4c41'];
 
   /* ---------------- helpers ---------------- */
@@ -27,7 +30,7 @@
   function clean(s, max) { return String(s || '').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, ' ').trim().slice(0, max); }
   var toastT;
   function toast(msg, ms) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, ms || 2600); }
-  function avHTML(av, cls) { av = av || {}; return '<span class="av ' + (cls || '') + '" style="background:' + esc(av.c || '#0e7c86') + '">' + esc(av.e || '🙂') + '</span>'; }
+  function avHTML(av, cls) { av = av || {}; return '<span class="av ' + (cls || '') + '" style="background:' + esc(av.c || '#0e7c86') + '"><span class="sw"><span class="em">' + esc(seaEmoji(av.e)) + '</span></span></span>'; }
   function hhmm(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function debounce(fn, ms) { var t; return function () { var a = arguments, s = this; clearTimeout(t); t = setTimeout(function () { fn.apply(s, a); }, ms); }; }
   function fetchJSON(url, ms) {
@@ -37,6 +40,7 @@
 
   /* ---------------- state ---------------- */
   var profile = get('profile', null);
+  if (profile && EMOJIS.indexOf(profile.e) < 0) { profile.e = '🦑'; set('profile', profile); }
   var me = { pos: null, follow: false };
   var peers = {};        // pub -> { name, av, pos, at, st }
   var pubMsgs = [];      // public chat
@@ -95,8 +99,8 @@
   /* ---------------- my location ---------------- */
   var meEl = document.createElement('div'); meEl.className = 'me-mk';
   function renderMeMarker() {
-    var hd = meEl.querySelector('.hd'), hidden = !hd || hd.hidden, rot = hd ? hd.style.transform : '';
-    meEl.innerHTML = '<span class="hd"' + (hidden ? ' hidden' : '') + ' style="transform:' + rot + '"></span>' + avHTML(profile ? { e: profile.e, c: profile.c } : null) + '<span class="lb">Saya</span>';
+    meEl.innerHTML = '<span class="hd" hidden></span>' + avHTML(profile ? { e: profile.e, c: profile.c } : null) + '<span class="lb">Saya</span>';
+    if (me && me.pos) pose(meEl, me.pos.hdg, me.pos.spd != null && me.pos.spd > 2);
   }
   renderMeMarker();
   var meMarker = new maplibregl.Marker({ element: meEl, anchor: 'top', offset: [0, -22] });
@@ -113,8 +117,8 @@
     me.pos = { lat: c.latitude, lon: c.longitude, acc: c.accuracy != null ? Math.round(c.accuracy) : null,
       spd: c.speed != null && c.speed >= 0 ? +(c.speed * 3.6).toFixed(1) : null,
       hdg: c.heading != null && !isNaN(c.heading) && c.speed > 0.7 ? Math.round(c.heading) : (me.pos && me.pos.hdg), t: p.timestamp || Date.now() };
-    meMarker.setLngLat([me.pos.lon, me.pos.lat]); if (!meMarker._map) meMarker.addTo(map);
-    var hd = meEl.querySelector('.hd'); hd.hidden = me.pos.hdg == null; if (me.pos.hdg != null) hd.style.transform = 'rotate(' + me.pos.hdg + 'deg)';
+    if (!meMarker._map) meMarker.setLngLat([me.pos.lon, me.pos.lat]).addTo(map); else glide(meMarker, [me.pos.lon, me.pos.lat], 900);
+    pose(meEl, me.pos.hdg, me.pos.spd != null && me.pos.spd > 2);
     $('btnLocate').classList.add('on');
     if (firstFix) { firstFix = false; if (!view) map.jumpTo({ center: [me.pos.lon, me.pos.lat], zoom: 15 }); sendLive(); }
     if (nav) navTick(); else if (me.follow) map.easeTo({ center: [me.pos.lon, me.pos.lat], duration: 500 });
@@ -180,36 +184,68 @@
   /* ---------------- routing ---------------- */
   var mode = get('mode', 'moto');
   function clearRoute() { route = null; drawRoute(null); }
-  function planRoute(dest) {
-    if (!me.pos) { startGPS(); toast('Menunggu lokasi Anda untuk menghitung rute…'); var tries = 0, iv = setInterval(function () { if (me.pos) { clearInterval(iv); planRoute(dest); } else if (++tries > 30) clearInterval(iv); }, 500); return; }
-    openSheet('<h2>Rute ke ' + esc(dest.name) + '</h2><div class="sub">Menghitung rute…</div>', 'route');
-    var from = { lat: me.pos.lat, lon: me.pos.lon };
-    return fetchJSON(G.routeUrl(CFG.osrm, mode, from, dest), 20000).then(function (j) {
-      if (!j || j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error('noroute');
-      var r = j.routes[0], md = G.MODES[mode];
-      route = { dest: dest, geometry: r.geometry, distance: r.distance, duration: r.duration * (md.factor || 1), steps: r.legs[0].steps, at: Date.now() };
+  function planRoute(dest, keepChoice) {
+    if (!me.pos) { startGPS(); toast('Menunggu lokasi Anda untuk menghitung rute…'); var tries = 0, iv = setInterval(function () { if (me.pos) { clearInterval(iv); planRoute(dest); } else if (++tries > 30) clearInterval(iv); }, 500); return Promise.resolve(null); }
+    if (!nav) openSheet('<h2>Rute ke ' + esc(dest.name) + '</h2>' + modesHTML() + '<div class="sub">Menghitung rute ' + G.MODES[mode].label.toLowerCase() + '…</div>', 'route');
+    wireModes(dest);
+    var from = { lat: me.pos.lat, lon: me.pos.lon }, md = G.MODES[mode], gol = (profile && profile.gol) || 1;
+    function one(noToll) {
+      return fetchJSON(G.routeUrl(CFG.osrm, mode, from, dest, { noToll: noToll }), 20000).then(function (j) {
+        if (!j || j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error(j && j.code || 'noroute');
+        var r = j.routes[0], steps = r.legs[0].steps, t = G.tollMetres(steps);
+        return { dest: dest, geometry: r.geometry, distance: r.distance, duration: r.duration * (md.factor || 1), steps: steps, toll: t, tollCost: G.tollCost(t, gol), noToll: !!noToll };
+      });
+    }
+    var want = mode === 'car' ? [false, true] : mode === 'moto' ? [true] : [false];
+    var seq = mode === 'car' && route && route.dest === dest && keepChoice ? (route.noToll ? [true] : [false]) : want;
+    return Promise.all(seq.map(function (nt) { return one(nt).catch(function () { return null; }); })).then(function (rs) {
+      var opts = rs.filter(Boolean);
+      if (!opts.length && mode === 'moto') { return one(false).then(function (r) { r.warnToll = true; return [r]; }); }
+      return opts;
+    }).then(function (opts) {
+      if (!opts.length) throw new Error('noroute');
+      // drop the "no toll" option when it is the same road as the toll one
+      if (opts.length === 2 && (!opts[0].toll.m || Math.abs(opts[0].distance - opts[1].distance) < 50)) opts = [opts[0]];
+      opts.forEach(function (o) { o.options = opts; });
+      route = opts[0]; route.at = Date.now();
       drawRoute(route);
       if (!nav) {
-        var b = new maplibregl.LngLatBounds(); r.geometry.coordinates.forEach(function (c) { b.extend(c); });
+        var b = new maplibregl.LngLatBounds(); route.geometry.coordinates.forEach(function (c) { b.extend(c); });
         map.fitBounds(b, { padding: { top: 90, bottom: Math.round(window.innerHeight * 0.45), left: 40, right: 40 }, maxZoom: 16 });
         renderRoute();
       }
       return route;
     }).catch(function () {
-      if (nav) return;
-      openSheet('<h2>Rute ke ' + esc(dest.name) + '</h2><div class="sub">Rute tidak ditemukan atau server rute sedang sibuk. Coba lagi sebentar lagi.</div><div class="row"><button class="btn" id="rAgain">Coba lagi</button></div>', 'route');
-      $('rAgain').onclick = function () { planRoute(dest); };
+      if (nav) return null;
+      openSheet('<h2>Rute ke ' + esc(dest.name) + '</h2>' + modesHTML() + '<div class="sub">Rute tidak ditemukan atau server rute sedang sibuk. Coba lagi sebentar lagi.</div><div class="row"><button class="btn" id="rAgain">Coba lagi</button></div>', 'route');
+      wireModes(dest); $('rAgain').onclick = function () { planRoute(dest); };
+      return null;
     });
   }
+  function modesHTML() {
+    return '<div class="modes">' + Object.keys(G.MODES).map(function (k) { var m = G.MODES[k]; return '<button data-m="' + k + '" class="' + (k === mode ? 'on' : '') + '">' + m.icon + ' ' + m.label + '</button>'; }).join('') + '</div>';
+  }
+  function wireModes(dest) {
+    Array.prototype.forEach.call(document.querySelectorAll('#sheetBody .modes button'), function (b) { b.onclick = function () { mode = b.dataset.m; set('mode', mode); planRoute(dest); }; });
+  }
+  function optLabel(o) { return o.toll.m > 200 ? 'Lewat tol' : (o.noToll ? 'Tanpa tol' : 'Rute tercepat'); }
+  function tollLine(o) {
+    if (o.toll.m <= 200) return mode === 'moto' ? '<div class="toll ok">🏍️ Rute motor tidak lewat jalan tol</div>' : '';
+    return '<div class="toll">🛣️ Lewat tol ±' + G.fmtDist(o.toll.m) + ' · perkiraan biaya <b>' + G.rupiah(o.tollCost) + '</b> (Gol. ' + ((profile && profile.gol) || 1) + ')</div>';
+  }
   function renderRoute() {
-    var r = route;
-    var modes = Object.keys(G.MODES).map(function (k) { var m = G.MODES[k]; return '<button data-m="' + k + '" class="' + (k === mode ? 'on' : '') + '">' + m.icon + ' ' + m.label + '</button>'; }).join('');
-    var steps = r.steps.map(function (s) { return '<li><span>' + esc(G.stepText(s)) + '</span><span class="d">' + (s.distance ? G.fmtDist(s.distance) : '') + '</span></li>'; }).join('');
-    openSheet('<h2>Rute ke ' + esc(r.dest.name) + '</h2><div class="modes">' + modes + '</div>' +
-      '<div class="big">' + G.fmtDur(r.duration) + ' <small>(' + G.fmtDist(r.distance) + ')</small></div>' +
+    var r = route, opts = r.options || [r];
+    var alt = opts.length > 1 ? '<div class="opts">' + opts.map(function (o, i) {
+      return '<button data-o="' + i + '" class="' + (o === r ? 'on' : '') + '"><b>' + optLabel(o) + '</b><span>' + G.fmtDur(o.duration) + ' · ' + G.fmtDist(o.distance) + '</span><span>' + (o.toll.m > 200 ? G.rupiah(o.tollCost) : 'Gratis') + '</span></button>';
+    }).join('') + '</div>' : '';
+    var steps = r.steps.map(function (s) { var tl = (s.intersections || []).some(function (x) { return x.classes && x.classes.indexOf('toll') >= 0; }); return '<li><span>' + (tl ? '🛣️ ' : '') + esc(G.stepText(s)) + '</span><span class="d">' + (s.distance ? G.fmtDist(s.distance) : '') + '</span></li>'; }).join('');
+    openSheet('<h2>Rute ke ' + esc(r.dest.name) + '</h2>' + modesHTML() + alt +
+      '<div class="big">' + G.fmtDur(r.duration) + ' <small>(' + G.fmtDist(r.distance) + ')</small></div>' + tollLine(r) +
+      (r.warnToll ? '<div class="toll">⚠️ Server rute tidak bisa menghindari tol untuk rute ini. Periksa rambu: motor dilarang masuk tol.</div>' : '') +
       '<div class="row"><button class="btn primary" id="rGo">▶ Mulai</button><button class="btn" id="rBack">Kembali</button></div>' +
-      '<ol class="steps">' + steps + '</ol><p class="note">Rute dari OSRM / OpenStreetMap. Waktu tempuh perkiraan tanpa data kemacetan. Selalu patuhi rambu lalu lintas.</p>', 'route');
-    Array.prototype.forEach.call(document.querySelectorAll('.modes button'), function (b) { b.onclick = function () { mode = b.dataset.m; set('mode', mode); planRoute(r.dest); }; });
+      '<ol class="steps">' + steps + '</ol><p class="note">Rute dari OSRM / OpenStreetMap. Waktu tempuh perkiraan tanpa data kemacetan. Biaya tol hanya perkiraan (rata-rata ±Rp 1.000/km, tarif resmi per ruas bisa berbeda; ubah golongan di profil). Selalu patuhi rambu lalu lintas.</p>', 'route');
+    wireModes(r.dest);
+    Array.prototype.forEach.call(document.querySelectorAll('#sheetBody .opts button'), function (b) { b.onclick = function () { route = opts[+b.dataset.o]; drawRoute(route); renderRoute(); }; });
     $('rGo').onclick = startNav;
     $('rBack').onclick = function () { var d = r.dest; clearRoute(); if (d.peer) openPerson(d.peer); else showPlace(d, false); };
   }
@@ -245,7 +281,7 @@
     map.easeTo({ center: [p.lon, p.lat], zoom: 17, pitch: 50, bearing: p.hdg != null ? p.hdg : map.getBearing(), duration: 600 });
     // off route → recalculate (at most every 20 s)
     if (G.distToLine(p, route.geometry.coordinates) > 60) nav.off++; else nav.off = 0;
-    if (nav.off >= 2 && Date.now() - nav.lastReroute > 20000) { nav.lastReroute = Date.now(); nav.off = 0; toast('Menghitung ulang rute…'); planRoute(dest).then(function () { if (nav) nav.i = 0; }); }
+    if (nav.off >= 2 && Date.now() - nav.lastReroute > 20000) { nav.lastReroute = Date.now(); nav.off = 0; toast('Menghitung ulang rute…'); planRoute(dest, true).then(function () { if (nav) nav.i = 0; }); }
   }
 
   /* ---------------- sheet & modal ---------------- */
@@ -268,12 +304,13 @@
   /* ---------------- profile ---------------- */
   function renderMeBtn() { if (typeof renderMeMarker === 'function') renderMeMarker(); var b = $('btnMe'); b.textContent = profile ? profile.e : '🙂'; b.style.background = profile ? profile.c : '#ccc'; }
   function profileForm(first) {
-    var pr = profile || { name: '', e: EMOJIS[0], c: COLORS[0], share: true, offline: false };
+    var pr = profile || { name: '', e: EMOJIS[0], c: COLORS[0], share: true, offline: false, gol: 1 };
     var sel = { e: pr.e, c: pr.c };
     openModal((first ? '<h1>Selamat datang di Cumie Darat 🦑</h1><p class="sub">Peta, rute, dan obrolan bersama semua pengguna yang sedang online.</p>' : '<h1>Profil saya</h1>') +
       '<label class="field"><span>Nama panggilan</span><input type="text" id="fName" maxlength="30" value="' + esc(pr.name) + '" placeholder="mis. Arya"></label>' +
-      '<div class="field"><span>Avatar</span><div class="emojis" id="fEm">' + EMOJIS.map(function (e) { return '<button type="button" data-e="' + e + '" class="' + (e === sel.e ? 'on' : '') + '">' + e + '</button>'; }).join('') + '</div></div>' +
+      '<div class="field"><span>Pilih hewan laut Anda</span><div class="emojis" id="fEm">' + EMOJIS.map(function (e) { return '<button type="button" data-e="' + e + '" title="' + SEA_NAMES[e] + '" aria-label="' + SEA_NAMES[e] + '" class="' + (e === sel.e ? 'on' : '') + '">' + e + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><span>Warna</span><div class="colors" id="fCo">' + COLORS.map(function (c) { return '<button type="button" data-c="' + c + '" style="background:' + c + '" class="' + (c === sel.c ? 'on' : '') + '" aria-label="Warna ' + c + '"></button>'; }).join('') + '</div></div>' +
+      '<label class="field"><span>Golongan kendaraan (untuk perkiraan biaya tol)</span><select id="fGol">' + [[1, 'Gol. I: sedan, jip, pikap kecil, bus kecil'], [2, 'Gol. II: truk 2 gandar'], [3, 'Gol. III: truk 3 gandar'], [4, 'Gol. IV: truk 4 gandar'], [5, 'Gol. V: truk 5 gandar atau lebih']].map(function (g) { return '<option value="' + g[0] + '"' + ((pr.gol || 1) === g[0] ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="check"><input type="checkbox" id="fShare"' + (pr.share ? ' checked' : '') + '><span><b>Tampilkan posisi saya di peta</b><br>Posisi Anda terlihat oleh <b>semua pengguna Cumie Darat yang online</b>. Matikan kapan saja.</span></label>' +
       (first ? '<div class="warn">Jangan bagikan posisi saat di rumah jika tidak ingin alamat Anda diketahui orang lain. Obrolan umum bisa dibaca semua pengguna; obrolan pribadi terenkripsi antar dua perangkat.</div>' :
         '<label class="check"><input type="checkbox" id="fOff"' + (pr.offline ? ' checked' : '') + '><span><b>Mode tidak terlihat</b><br>Putus dari jaringan: Anda tidak terlihat dan tidak menerima pesan.</span></label>') +
@@ -288,7 +325,7 @@
       if (name.length < 2) { toast('Isi nama panggilan (minimal 2 huruf).'); $('fName').focus(); return; }
       if (!$('fAge').checked) { toast('Centang pernyataan usia dulu.'); return; }
       var wasOff = profile && profile.offline;
-      profile = { name: name, e: sel.e, c: sel.c, share: $('fShare').checked, offline: first ? false : $('fOff').checked };
+      profile = { name: name, e: sel.e, c: sel.c, gol: +$('fGol').value || 1, share: $('fShare').checked, offline: first ? false : $('fOff').checked };
       set('profile', profile); renderMeBtn(); closeModal();
       if (first) { boot(); return; }
       if (profile.offline && client) { sendBye(); client.stop(); client = null; updateNet(); }
@@ -347,11 +384,30 @@
     if (p.k === 'bye') { delete peers[p.from]; renderPeers(); return; }
     var old = peers[p.from];
     if (old && old.at > p.at) return;
-    peers[p.from] = { name: p.name, av: p.av, pos: p.pos || null, at: p.at, st: p.st };
+    var pos = p.pos || null;
+    if (pos && pos.hdg == null && old && old.pos) {
+      var mv = G.dist(old.pos, pos);
+      pos.hdg = mv > 5 ? Math.round(G.bearing(old.pos, pos)) : old.pos.hdg;
+      if (pos.spd == null && mv > 5 && p.at > old.at) pos.spd = +(mv / ((p.at - old.at) / 1000) * 3.6).toFixed(1);
+    }
+    peers[p.from] = { name: p.name, av: p.av, pos: pos, at: p.at, st: p.st };
     if (dms[p.from]) { dms[p.from].name = p.name; dms[p.from].av = p.av; }
     renderPeers();
   }
   var markers = {};
+  /** Glide a marker from where it is to ll over ms (fish swim instead of jumping). */
+  function glide(m, ll, ms) {
+    var a = m._map ? m.getLngLat() : null; if (!a) { m.setLngLat(ll); return; }
+    var b = { lng: ll[0], lat: ll[1] }, t0 = performance.now(); cancelAnimationFrame(m._raf);
+    if (Math.abs(a.lng - b.lng) > 0.5 || Math.abs(a.lat - b.lat) > 0.5) { m.setLngLat(ll); return; }
+    (function step(t) { var k = Math.min(1, (t - t0) / ms), e = k * (2 - k); m.setLngLat([a.lng + (b.lng - a.lng) * e, a.lat + (b.lat - a.lat) * e]); if (k < 1) m._raf = requestAnimationFrame(step); })(t0);
+  }
+  /** Face the fish left/right by heading, wiggle while moving, point the small arrow at the heading. */
+  function pose(el, hdg, moving) {
+    var av = el.querySelector('.av'), hd = el.querySelector('.hd');
+    if (av) { if (hdg != null) av.classList.toggle('right', hdg > 0 && hdg < 180); av.classList.toggle('moving', !!moving); }
+    if (hd) { hd.hidden = hdg == null || !moving; if (hdg != null) hd.style.transform = 'rotate(' + hdg + 'deg)'; }
+  }
   function renderPeers() {
     var now = Date.now(), n = 0;
     Object.keys(peers).forEach(function (k) { if (now - peers[k].at > PEER_TTL) delete peers[k]; });
@@ -366,9 +422,11 @@
         m = markers[k] = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -19] });
       }
       var el2 = m.getElement();
-      el2.innerHTML = avHTML(p.av) + '<span class="lb">' + esc(p.name) + '</span>';
+      var sig = (p.av && p.av.e) + (p.av && p.av.c) + p.name;
+      if (el2._sig !== sig) { el2._sig = sig; el2.innerHTML = '<span class="hd" hidden></span>' + avHTML(p.av) + '<span class="lb">' + esc(p.name) + '</span>'; }
       el2.classList.toggle('stale', now - p.at > PEER_STALE);
-      m.setLngLat([p.pos.lon, p.pos.lat]); if (!m._map) m.addTo(map);
+      pose(el2, p.pos.hdg, p.pos.spd != null && p.pos.spd > 2 && now - p.at < PEER_STALE);
+      if (!m._map) { m.setLngLat([p.pos.lon, p.pos.lat]).addTo(map); } else glide(m, [p.pos.lon, p.pos.lat], 1200);
     });
     $('peopleN').textContent = n;
     if (sheetKind === 'people') renderPeopleList();

@@ -21,4 +21,10 @@ t('sanitize live keeps avatar + position, drops junk', () => {
   assert.equal(L.sanitize({ k: 'live', av: { c: 'red;background:url(x)' } }).av.c, null);
 });
 t('room tag differs from MEIKO', () => assert.equal(L.KIND_LIVE, 20779));
+t('toll metres + estimate', () => {
+  const tm = G.tollMetres([{ distance: 5000, intersections: [{ classes: ['toll'] }, { classes: ['toll'] }] }, { distance: 2000, intersections: [{}] }, { distance: 3000, intersections: [{ classes: ['toll'] }] }]);
+  assert.deepEqual(tm, { m: 8000, stretches: 2 }); assert.equal(G.tollCost(tm), 20000); assert.equal(G.tollCost(tm, 4), 40000);
+  assert.equal(G.tollCost({ m: 0, stretches: 0 }), 0); assert.equal(G.rupiah(1234500), 'Rp 1.234.500');
+});
+t('motor/car exclude toll url', () => assert(/&exclude=toll$/.test(G.routeUrl('https://x', 'moto', { lat: 0, lon: 0 }, { lat: 1, lon: 1 }, { noToll: true }))));
 console.log(n + ' tests passed');
