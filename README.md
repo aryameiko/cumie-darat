@@ -1,0 +1,25 @@
+# Cumie Darat 🦑
+
+Aplikasi peta (PWA) seperti peta navigasi biasa, ditambah **obrolan** dan **posisi semua pengguna yang sedang online**.
+
+Live: https://aryameiko.github.io/cumie-darat/
+
+## Fitur (v0.1)
+- Peta darat (MapLibre GL + OpenFreeMap, data OpenStreetMap), tombol lokasi saya + mode ikuti.
+- Cari tempat/alamat (Photon), tekan lama di peta untuk memilih titik.
+- Rute mobil, motor, sepeda, jalan kaki (OSRM di routing.openstreetmap.de), petunjuk belokan berbahasa Indonesia, mode navigasi dengan hitung ulang rute otomatis.
+- Semua pengguna online terlihat di peta (bisa disembunyikan di profil, atau mode tidak terlihat).
+- Obrolan umum + obrolan pribadi terenkripsi ujung-ke-ujung, kirim lokasi, blokir pengguna.
+- Profil: nama panggilan, avatar emoji, warna. Tanpa server sendiri: posisi & pesan lewat relay Nostr publik (diadaptasi dari MEIKO Fleet & Chat).
+
+## Struktur
+- `js/core/geo.js` jarak, format, teks belokan; `js/core/live.js` klien relay terenkripsi. Keduanya bisa diuji di Node.
+- `js/app.js` antarmuka. `vendor/` MapLibre GL 5.24.1 (BSD-3), noble-curves/hashes (MIT).
+- Tes: `node tests/run-tests.js`.
+
+## Catatan
+- Server rute & pencarian publik hanya untuk pemakaian ringan. Jika pengguna sudah banyak, pasang server sendiri atau layanan berbayar.
+- Kunci ruang publik ada di kode, jadi siapa pun yang membaca kode bisa melihat posisi publik. Login + kunci dari server direncanakan untuk versi berikutnya.
+- Naikkan `CACHE_VERSION` di `service-worker.js` setiap rilis.
+
+Peta © OpenFreeMap, data © kontributor OpenStreetMap.

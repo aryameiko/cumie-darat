@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' https://tiles.openfreemap.org https://photon.komoot.io https://routing.openstreetmap.de wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#0e7c86">
+  <meta name="description" content="Cumie Darat: peta, pencarian tempat, rute, dan chat dengan posisi teman secara langsung.">
+  <title>Cumie Darat</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="map" aria-label="Peta"></div>
+
+  <header class="top">
+    <button id="btnMe" class="avatar-btn" aria-label="Profil dan pengaturan"></button>
+    <div class="search">
+      <input id="q" type="search" placeholder="Cari tempat atau alamat" autocomplete="off" enterkeyhint="search" aria-label="Cari tempat">
+      <button id="qClear" class="icon" aria-label="Hapus pencarian" hidden>✕</button>
+      <ul id="results" class="results" role="listbox" hidden></ul>
+    </div>
+  </header>
+
+  <div id="navBanner" class="nav-banner" hidden>
+    <div class="nb-main"><span id="nbDist"></span><span id="nbText"></span></div>
+    <div class="nb-sub"><span id="nbLeft"></span><button id="nbStop" class="link">Selesai</button></div>
+  </div>
+
+  <div class="fabs">
+    <button id="btnPeople" class="chip" aria-label="Orang online">👥 <span id="peopleN">0</span> online</button>
+    <button id="btnChat" class="fab" aria-label="Obrolan">💬<span id="chatBadge" class="badge" hidden></span></button>
+    <button id="btnLocate" class="fab" aria-label="Lokasi saya">◎</button>
+  </div>
+  <div id="netState" class="net" hidden></div>
+
+  <section id="sheet" class="sheet" hidden aria-live="polite">
+    <div class="grab" id="sheetGrab"></div>
+    <button id="sheetClose" class="icon close" aria-label="Tutup">✕</button>
+    <div id="sheetBody"></div>
+  </section>
+
+  <div id="modal" class="modal" hidden><div class="modal-card" id="modalBody"></div></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="vendor/maplibre/maplibre-gl-csp.js"></script>
+  <script src="vendor/nostr-crypto.js"></script>
+  <script src="js/core/geo.js"></script>
+  <script src="js/core/live.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
