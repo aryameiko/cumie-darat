@@ -20,8 +20,9 @@
   <header class="top">
     <button id="btnMe" class="avatar-btn" aria-label="Profil dan pengaturan"></button>
     <div class="search">
-      <input id="q" type="search" placeholder="Cari tempat atau alamat" autocomplete="off" enterkeyhint="search" aria-label="Cari tempat">
-      <button id="qClear" class="icon" aria-label="Hapus pencarian" hidden>✕</button>
+      <div class="srow"><span class="sdot start" aria-hidden="true"></span><input id="qFrom" type="text" placeholder="Posisi saat ini" autocomplete="off" enterkeyhint="search" aria-label="Lokasi awal"><button id="qFromClear" class="icon" aria-label="Kembali ke posisi saat ini" hidden>✕</button></div>
+      <div class="srow"><span class="sdot end" aria-hidden="true">📍</span><input id="q" type="text" placeholder="Cari tujuan atau alamat" autocomplete="off" enterkeyhint="search" aria-label="Tujuan"><button id="qClear" class="icon" aria-label="Hapus tujuan" hidden>✕</button></div>
+      <button id="qSwap" class="swap" aria-label="Tukar lokasi awal dan tujuan" title="Tukar">⇅</button>
       <ul id="results" class="results" role="listbox" hidden></ul>
     </div>
   </header>
@@ -33,7 +34,6 @@
 
   <div class="fabs">
     <button id="btnPeople" class="chip" aria-label="Orang online">👥 <span id="peopleN">0</span> online</button>
-    <button id="btnRoute" class="fab" aria-label="Rute dari titik ke titik" title="Rute">🧭</button>
     <button id="btnChat" class="fab" aria-label="Obrolan">💬<span id="chatBadge" class="badge" hidden></span></button>
     <button id="btnLocate" class="fab" aria-label="Lokasi saya">◎</button>
   </div>

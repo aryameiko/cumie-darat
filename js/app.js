@@ -139,7 +139,7 @@
   };
 
   /* ---------------- search ---------------- */
-  var q = $('q'), results = $('results'), lastQ = '', found = [];
+  var q = $('q'), qFrom = $('qFrom'), results = $('results'), lastQ = '', found = [], field = 'to';
   function photonText(f) {
     var p = f.properties || {};
     var title = p.name || [p.street, p.housenumber].filter(Boolean).join(' ') || p.city || p.county || '';
@@ -147,27 +147,63 @@
       .filter(function (x, i, a) { return x && a.indexOf(x) === i && x !== title; }).join(', ');
     return { title: title, sub: sub };
   }
+  function inputOf(w) { return w === 'from' ? qFrom : q; }
+  /** Quick choices shown under the focused field, before and above search results. */
+  function quickHTML(w) {
+    var people = Object.keys(peers).filter(function (k) { return peers[k].pos; }).slice(0, 5);
+    return '<li data-a="me"><div class="t">📍 Posisi saat ini</div></li><li data-a="map"><div class="t">🗺️ Pilih di peta</div></li>' +
+      people.map(function (k) { return '<li data-a="peer" data-k="' + k + '"><div class="t">' + esc(seaEmoji(peers[k].av && peers[k].av.e)) + ' ' + esc(peers[k].name) + '</div><div class="s">Posisi orang ini sekarang</div></li>'; }).join('');
+  }
+  function showList(extra) { results.innerHTML = (extra != null ? extra : '') ; results.hidden = false; }
+  function openField(w) { field = w; var v = inputOf(w).value.trim(); if (v.length < 3 || isName(w, v)) { found = []; showList(quickHTML(w)); } else showResults(); }
+  function isName(w, v) { var x = rt[w]; return x && !x.me && x.name === v; }
+  function showResults() {
+    showList(quickHTML(field) + (found.length ? found.map(function (r, i) {
+      var d = me.pos ? '<span class="s"> · ' + G.fmtDist(G.dist(me.pos, r)) + '</span>' : '';
+      return '<li role="option" data-i="' + i + '"><div class="t">🔎 ' + esc(r.name) + d + '</div><div class="s">' + esc(r.addr) + '</div></li>';
+    }).join('') : ''));
+  }
   var doSearch = debounce(function () {
-    var s = q.value.trim(); if (s.length < 3 || s === lastQ) return; lastQ = s;
-    var c = map.getCenter();
+    var inp = inputOf(field), s = inp.value.trim(); if (s.length < 3 || s === lastQ) return; lastQ = s;
+    var c = map.getCenter(), w = field;
     fetchJSON(CFG.photon + '/api/?q=' + encodeURIComponent(s) + '&limit=8&lat=' + c.lat.toFixed(4) + '&lon=' + c.lng.toFixed(4), 10000).then(function (j) {
-      if (q.value.trim() !== s) return;
+      if (inputOf(w).value.trim() !== s || field !== w) return;
       found = (j.features || []).map(function (f) { var t = photonText(f); return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], name: t.title, addr: t.sub }; })
         .filter(function (x) { return x.name; });
-      results.innerHTML = found.length ? found.map(function (r, i) {
-        var d = me.pos ? '<span class="s"> · ' + G.fmtDist(G.dist(me.pos, r)) + '</span>' : '';
-        return '<li role="option" data-i="' + i + '"><div class="t">' + esc(r.name) + d + '</div><div class="s">' + esc(r.addr) + '</div></li>';
-      }).join('') : '<li class="s">Tidak ditemukan. Coba kata lain.</li>';
-      results.hidden = false;
-    }).catch(function () { results.innerHTML = '<li class="s">Pencarian gagal. Periksa koneksi internet.</li>'; results.hidden = false; lastQ = ''; });
+      if (found.length) showResults(); else showList(quickHTML(w) + '<li class="s">Tidak ditemukan. Coba kata lain.</li>');
+    }).catch(function () { showList(quickHTML(w) + '<li class="s">Pencarian gagal. Periksa koneksi internet.</li>'); lastQ = ''; });
   }, 350);
-  q.addEventListener('input', function () { $('qClear').hidden = !q.value; if (q.value.trim().length < 3) { results.hidden = true; lastQ = ''; } doSearch(); });
-  q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (found[0] && !results.hidden) choose(0); else { lastQ = ''; doSearch(); } } });
-  q.addEventListener('focus', function () { if (found.length && q.value) results.hidden = false; });
-  results.addEventListener('click', function (e) { var li = e.target.closest('li[data-i]'); if (li) choose(+li.dataset.i); });
-  $('qClear').onclick = function () { q.value = ''; $('qClear').hidden = true; results.hidden = true; found = []; lastQ = ''; clearPlace(); closeSheet(); };
-  document.addEventListener('click', function (e) { if (!e.target.closest('.search')) results.hidden = true; });
-  function choose(i) { var r = found[i]; if (!r) return; results.hidden = true; q.blur(); q.value = r.name; showPlace(r, true); }
+  [['to', q, 'qClear'], ['from', qFrom, 'qFromClear']].forEach(function (x) {
+    var w = x[0], inp = x[1];
+    inp.addEventListener('input', function () { field = w; $(x[2]).hidden = !inp.value; found = []; if (inp.value.trim().length < 3) { lastQ = ''; showList(quickHTML(w)); } doSearch(); });
+    inp.addEventListener('focus', function () { openField(w); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (found[0] && field === w) choose(0); else { lastQ = ''; doSearch(); } } });
+  });
+  results.addEventListener('click', function (e) {
+    var li = e.target.closest('li[data-i],li[data-a]'); if (!li) return;
+    if (li.dataset.i != null) return choose(+li.dataset.i);
+    var a = li.dataset.a;
+    if (a === 'me') setEnd(field, ME);
+    else if (a === 'peer') { var pp = peers[li.dataset.k]; if (pp && pp.pos) setEnd(field, { lat: pp.pos.lat, lon: pp.pos.lon, name: pp.name, peer: li.dataset.k }); }
+    else { results.hidden = true; inputOf(field).blur(); $('sheet').hidden = true; document.body.classList.remove('sheet-open'); mapPick = field; toast('Ketuk peta untuk memilih ' + (field === 'from' ? 'lokasi awal' : 'tujuan'), 6000); }
+  });
+  $('qClear').onclick = function () { q.value = ''; $('qClear').hidden = true; results.hidden = true; found = []; lastQ = ''; rt.to = null; stopNav(); clearRoute(); clearPlace(); closeSheet(); syncOD(); };
+  $('qFromClear').onclick = function () { setEnd('from', ME); };
+  $('qSwap').onclick = function () { var t = rt.from; rt.from = rt.to || ME; rt.to = t && !t.me ? t : (rt.to ? ME : null); if (!rt.to) { syncOD(); return; } planRoute(); };
+  document.addEventListener('click', function (e) { if (!e.target.closest('.top')) results.hidden = true; });
+  function choose(i) { var r = found[i]; if (!r) return; setEnd(field, r); }
+  /** Set start or destination from the top bar, then show the route (or the place when only one end is known). */
+  function setEnd(w, pt) {
+    results.hidden = true; inputOf(w).blur(); found = []; lastQ = '';
+    if (w === 'to' && pt.me && rt.from.me) { toast('Tujuan sama dengan lokasi awal.'); syncOD(); return; }
+    rt[w] = pt; syncOD();
+    if (rt.to) { stopNav(); planRoute(); if (!pt.me) map.flyTo({ center: [pt.lon, pt.lat], zoom: Math.max(map.getZoom(), 14) }); }
+    else { endpointMarkers(); if (!pt.me) map.flyTo({ center: [pt.lon, pt.lat], zoom: Math.max(map.getZoom(), 15) }); plannerSheet('Lokasi awal: ' + esc(ptName(pt)) + '. Sekarang isi tujuan.'); }
+  }
+  function syncOD() {
+    qFrom.value = rt.from && !rt.from.me ? rt.from.name : ''; $('qFromClear').hidden = !qFrom.value;
+    q.value = rt.to ? (rt.to.me ? 'Posisi saat ini' : rt.to.name) : ''; $('qClear').hidden = !q.value;
+  }
 
   /* ---------------- place ---------------- */
   function clearPlace() { if (placeMarker) placeMarker.remove(); placeMarker = null; place = null; }
@@ -181,7 +217,7 @@
     openSheet('<h2>' + esc(p.name) + '</h2><div class="sub">' + esc(p.addr) + (d ? '<br>' + esc(d) : '') + '</div>' +
       '<div class="row"><button class="btn primary" id="pRoute">🧭 Rute ke sini</button><button class="btn" id="pFrom">🟢 Dari sini</button><button class="btn" id="pShare">📤 Bagikan</button></div>', 'place');
     $('pRoute').onclick = function () { routeTo(p); };
-    $('pFrom').onclick = function () { rt = { from: p, to: null }; planRoute(); };
+    $('pFrom').onclick = function () { setEnd('from', p); };
     $('pShare').onclick = function () { pickChatTarget(function (to) { sendText(to, locText(p.name, p)); }); };
   }
   function locText(name, p) { return '📍 ' + clean(name, 80) + '\nhttps://www.openstreetmap.org/?mlat=' + p.lat.toFixed(5) + '&mlon=' + p.lon.toFixed(5) + '#map=17/' + p.lat.toFixed(5) + '/' + p.lon.toFixed(5); }
@@ -195,8 +231,9 @@
   var rt = { from: ME, to: null }, fromMarker = null, mapPick = null;
   function ptName(x) { return x ? (x.me ? '📍 Posisi saat ini' : x.name) : ''; }
   function ptPos(x) { return x.me ? (me.pos ? { lat: me.pos.lat, lon: me.pos.lon } : null) : { lat: x.lat, lon: x.lon }; }
-  function routeTo(dest) { rt = { from: ME, to: dest }; return planRoute(); }
+  function routeTo(dest) { rt.to = dest; return planRoute(); }
   function odHTML() {
+    return '';
     return '<div class="od"><div class="odcol"><button class="odf" id="odFrom"><span>Dari</span><b>' + esc(ptName(rt.from)) + '</b></button>' +
       '<button class="odf" id="odTo"><span>Ke</span><b>' + (rt.to ? esc(ptName(rt.to)) : '<i>Pilih tujuan…</i>') + '</b></button></div>' +
       '<button class="icon odsw" id="odSwap" aria-label="Tukar titik awal dan tujuan" title="Tukar">⇅</button></div>';
@@ -218,7 +255,7 @@
     } else if (fromMarker) fromMarker.remove();
   }
   function plannerSheet(msg) {
-    openSheet('<h2>Rute</h2>' + odHTML() + modesHTML() + (msg ? '<div class="sub">' + msg + '</div>' : ''), 'route');
+    openSheet('<h2>' + (rt.to ? 'Rute ke ' + esc(ptName(rt.to)) : 'Rute') + '</h2>' + odHTML() + modesHTML() + (msg ? '<div class="sub">' + msg + '</div>' : ''), 'route');
     wireOD(); wireModes();
   }
   /** Choose a start or destination: current position, an online person, search, or a tap on the map. */
@@ -260,11 +297,11 @@
     rt[which] = pt; planRoute();
     fetchJSON(CFG.photon + '/reverse?lat=' + ll.lat.toFixed(6) + '&lon=' + ll.lng.toFixed(6) + '&limit=1', 8000).then(function (j) {
       var f = j && j.features && j.features[0]; if (!f || rt[which] !== pt) return;
-      pt.name = photonText(f).title || pt.name; var b = $(which === 'from' ? 'odFrom' : 'odTo'); if (b) b.querySelector('b').textContent = pt.name;
+      pt.name = photonText(f).title || pt.name; syncOD();
     }).catch(function () {});
   });
   function planRoute(keepChoice) {
-    endpointMarkers();
+    endpointMarkers(); syncOD();
     if (!rt.to) { if (!nav) plannerSheet('Pilih tujuan untuk melihat rute.'); return Promise.resolve(null); }
     if ((rt.from.me || rt.to.me) && !me.pos) {
       startGPS(); if (!nav) plannerSheet('Menunggu lokasi Anda…');
@@ -341,7 +378,7 @@
     }).join('') + '</div>' : '';
     var steps = r.steps.map(function (s) { var tl = s.toll && !s.ferry; return '<li><span>' + (tl ? '🛣️ ' : '') + esc(G.stepText(s)) + '</span><span class="d">' + (s.distance ? G.fmtDist(s.distance) : '') + '</span></li>'; }).join('');
     var canNav = r.from && r.from.me && !(r.to && r.to.me);
-    openSheet('<h2>Rute</h2>' + odHTML() + modesHTML() + alt +
+    openSheet('<h2>Rute ke ' + esc(ptName(r.to)) + '</h2>' + (r.from && !r.from.me ? '<div class="sub" style="margin:0 0 4px">dari ' + esc(r.from.name) + '</div>' : '') + modesHTML() + alt +
       '<div class="big">' + G.fmtDur(r.duration) + ' <small>(' + G.fmtDist(r.distance) + ')</small></div>' + tollLine(r) +
 
       '<div class="row">' + (canNav ? '<button class="btn primary" id="rGo">▶ Mulai</button>' : '') + '<button class="btn" id="rBack">Kembali</button></div>' +
@@ -350,7 +387,7 @@
     wireModes(); wireOD();
     Array.prototype.forEach.call(document.querySelectorAll('#sheetBody .opts button'), function (b) { b.onclick = function () { route = opts[+b.dataset.o]; drawRoute(route); renderRoute(); }; });
     if (canNav) $('rGo').onclick = startNav;
-    $('rBack').onclick = function () { var d = r.to; clearRoute(); if (fromMarker) fromMarker.remove(); if (d && d.peer) openPerson(d.peer); else if (d && !d.me) showPlace(d, false); else closeSheet(); };
+    $('rBack').onclick = function () { closeSheet(); };
   }
 
   /* ---------------- turn-by-turn ---------------- */
@@ -365,7 +402,7 @@
     document.body.classList.remove('navigating'); $('navBanner').hidden = true;
     map.easeTo({ pitch: 0, bearing: 0 });
   }
-  $('nbStop').onclick = function () { stopNav(); clearRoute(); setFollow(false); };
+  $('nbStop').onclick = function () { stopNav(); clearRoute(); clearPlace(); if (fromMarker) fromMarker.remove(); setFollow(false); rt = { from: ME, to: null }; syncOD(); };
   function navTick() {
     if (!nav || !route || !me.pos) return;
     var st = route.steps, p = me.pos;
@@ -397,7 +434,7 @@
   function closeSheet() {
     $('sheet').hidden = true; document.body.classList.remove('sheet-open');
     if (sheetKind === 'place') clearPlace();
-    if (sheetKind === 'route' && !nav) { clearRoute(); clearPlace(); if (fromMarker) fromMarker.remove(); mapPick = null; }
+    if (sheetKind === 'route' && !nav) { clearRoute(); clearPlace(); if (fromMarker) fromMarker.remove(); mapPick = null; rt = { from: ME, to: null }; syncOD(); }
     sheetKind = null; chatOpen = null;
   }
   $('sheetClose').onclick = closeSheet;
@@ -601,7 +638,6 @@
     var tb = document.getElementById('tabDmN'); if (tb) { var d = dmUnread(); tb.hidden = !d; tb.textContent = d; }
     var tp = document.getElementById('tabPubN'); if (tp) { tp.hidden = !unreadPub; tp.textContent = unreadPub; }
   }
-  $('btnRoute').onclick = function () { stopNav(); clearRoute(); clearPlace(); rt = { from: ME, to: null }; planRoute(); };
   $('btnChat').onclick = function () { openChat(dmUnread() && !unreadPub ? 'list' : 'pub'); };
   function chatShell(inner, active) {
     return '<div class="tabs"><button id="tabPub" class="' + (active === 'pub' ? 'on' : '') + '">Umum<span class="badge" id="tabPubN" hidden></span></button>' +
