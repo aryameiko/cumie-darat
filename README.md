@@ -13,6 +13,7 @@ Live: https://aryameiko.github.io/cumie-darat/
 - Obrolan umum + obrolan pribadi terenkripsi ujung-ke-ujung, kirim lokasi, blokir pengguna.
 - Avatar hewan laut (cumi, gurita, hiu, ikan, lumba-lumba, paus, kepiting, dll.) yang meluncur halus, menghadap arah gerak, dan bergoyang saat bergerak.
 - Rute per kendaraan: motor otomatis menghindari tol; mobil menampilkan pilihan lewat tol vs tanpa tol beserta perkiraan biaya tol (rata-rata ±Rp 1.000/km, minimal Rp 10.000 per ruas, golongan diatur di profil).
+- Kecepatan tampil saat bergerak; pesan (tanpa suara) di atas 100 km/j dan setelah 4 jam berkendara tanpa henti (UU 22/2009 Pasal 90), keduanya bisa diatur di profil.
 - Profil: nama panggilan, hewan laut, warna, golongan kendaraan. Tanpa server sendiri: posisi & pesan lewat relay Nostr publik (diadaptasi dari MEIKO Fleet & Chat).
 
 ## Struktur

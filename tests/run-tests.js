@@ -41,4 +41,25 @@ t('fromValhalla: shape, toll, ferry, Indonesian text', () => {
   assert.equal(G.stepText(r.steps[2]), '⛴️ Naik kapal ferry (Merak–Bakauheni)');
   assert.equal(G.fromValhalla({ trip: { status: 442 } }), null);
 });
+const D = require('../js/core/drive.js');
+t('speed message above 100 km/h, once per minute, re-armed below 95', () => {
+  const m = D.create({ speedLimit: 100 }); let t0 = 0;
+  assert.equal(m.update({ spd: 90, t: t0 }).length, 0);
+  assert.equal(m.update({ spd: 105, t: t0 += 1000 })[0].type, 'speed');
+  assert.equal(m.update({ spd: 108, t: t0 += 1000 }).length, 0);
+  assert.equal(m.update({ spd: 108, t: t0 += 61000 })[0].spd, 108);
+  m.update({ spd: 90, t: t0 += 1000 }); assert.equal(m.update({ spd: 101, t: t0 += 1000 })[0].type, 'speed');
+  assert.equal(D.create({ speedLimit: 0 }).update({ spd: 150, t: 0 }).length, 0);
+});
+t('rest message after 3 h of driving; short stops do not reset, 15 min stop does', () => {
+  const m = D.create({ restAfterMin: 180 }); const min = 60000; let ev = [];
+  for (let i = 0; i <= 179; i++) ev = ev.concat(m.update({ spd: i === 90 ? 0 : 60, t: i * min }));
+  assert.equal(ev.filter(e => e.type === 'rest').length, 0);
+  const r = m.update({ spd: 60, t: 181 * min }); assert.equal(r[0].type, 'rest'); assert(r[0].min >= 180);
+  assert.equal(m.update({ spd: 60, t: 190 * min }).length, 0);
+  assert.equal(m.update({ spd: 60, t: 212 * min })[0].type, 'rest');
+  m.update({ spd: 0, t: 213 * min }); assert.equal(m.update({ spd: 0, t: 229 * min })[0].type, 'rested');
+  assert.equal(m.drivingMin(230 * min), 0);
+});
+t('speedFrom + fmtHM', () => { assert.equal(D.speedFrom({ t: 0 }, { t: 2000 }, 50), 90); assert.equal(D.speedFrom({ t: 0 }, { t: 500 }, 50), null); assert.equal(D.fmtHM(185), '3 jam 5 menit'); assert.equal(D.fmtHM(40), '40 menit'); });
 console.log(n + ' tests passed');

@@ -169,3 +169,20 @@ body.navigating .nav-banner { top: calc(10px + var(--st)); }
 .search .od { gap: 8px; }
 .search .modes button { padding: 7px 2px; white-space: nowrap; font-size: 12.5px; }
 @media (min-width: 420px) { .search .modes button { font-size: 13px; } }
+
+/* speed + driving messages */
+.speedo { position: fixed; left: 12px; bottom: calc(24px + var(--sb)); z-index: 4; width: 76px; padding: 8px 0 6px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.speedo b { font-size: 28px; }
+.speedo span { font-size: 11px; color: var(--mut); margin-top: 2px; }
+.speedo small { font-size: 10px; color: var(--mut); margin-top: 4px; white-space: nowrap; }
+.speedo small:empty { display: none; }
+.speedo.over { background: #d63031; color: #fff; }
+.speedo.over span, .speedo.over small { color: #fff; }
+body.sheet-open .speedo { bottom: calc(var(--sheet-h, 40vh) + 12px); }
+@media (min-width: 760px) { body.sheet-open .speedo { bottom: calc(24px + var(--sb)); left: 424px; } }
+.alert-card { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--top-h, 160px) + 18px + var(--st)); z-index: 4; width: min(92vw, 420px); background: #fff4e5; color: #4a2c00; border-left: 5px solid #e67e22; border-radius: 14px; box-shadow: var(--shadow); padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.alert-card.rest { background: #eaf2ff; color: #10284d; border-left-color: #1a73e8; }
+.alert-card > div { flex: 1; }
+.alert-card .note { color: inherit; opacity: .75; margin-top: 4px; }
+.alert-card .btn { flex: none; padding: 6px 14px; }
+body.navigating .alert-card { top: calc(120px + var(--st)); }

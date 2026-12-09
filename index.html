@@ -12,7 +12,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-  <link rel="stylesheet" href="css/app.css?v=0.3.2">
+  <link rel="stylesheet" href="css/app.css?v=0.4.1">
 </head>
 <body>
   <div id="map" aria-label="Peta"></div>
@@ -43,6 +43,8 @@
     <button id="btnLocate" class="fab" aria-label="Lokasi saya">◎</button>
   </div>
   <div id="netState" class="net" hidden></div>
+  <div id="speedo" class="speedo" hidden aria-live="off"><b id="spdV">0</b><span>km/j</span><small id="spdT"></small></div>
+  <div id="alertCard" class="alert-card" hidden role="status"><div id="alertText"></div><button id="alertOk" class="btn">OK</button></div>
 
   <section id="sheet" class="sheet" hidden aria-live="polite">
     <div class="grab" id="sheetGrab"></div>
@@ -55,8 +57,9 @@
 
   <script src="vendor/maplibre/maplibre-gl-csp.js"></script>
   <script src="vendor/nostr-crypto.js"></script>
-  <script src="js/core/geo.js?v=0.3.2"></script>
-  <script src="js/core/live.js?v=0.3.2"></script>
-  <script src="js/app.js?v=0.3.2"></script>
+  <script src="js/core/geo.js?v=0.4.1"></script>
+  <script src="js/core/live.js?v=0.4.1"></script>
+  <script src="js/core/drive.js?v=0.4.1"></script>
+  <script src="js/app.js?v=0.4.1"></script>
 </body>
 </html>

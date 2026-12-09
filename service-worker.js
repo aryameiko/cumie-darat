@@ -1,6 +1,6 @@
 /* Cumie Darat service worker: network first, cached app shell as offline fallback. Map tiles, search and routes always come from the network. */
-var CACHE_VERSION = 'cd-v0.3.2';
-var SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/core/geo.js', 'js/core/live.js', 'vendor/nostr-crypto.js',
+var CACHE_VERSION = 'cd-v0.4.1';
+var SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/core/geo.js', 'js/core/live.js', 'js/core/drive.js', 'vendor/nostr-crypto.js',
   'vendor/maplibre/maplibre-gl-csp.js', 'vendor/maplibre/maplibre-gl-csp-worker.js', 'vendor/maplibre/maplibre-gl.css', 'manifest.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', function (e) {

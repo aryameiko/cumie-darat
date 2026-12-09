@@ -118,16 +118,43 @@
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
   }
   function onPos(p) {
-    var c = p.coords;
+    var c = p.coords, prev = me.pos;
     me.pos = { lat: c.latitude, lon: c.longitude, acc: c.accuracy != null ? Math.round(c.accuracy) : null,
       spd: c.speed != null && c.speed >= 0 ? +(c.speed * 3.6).toFixed(1) : null,
       hdg: c.heading != null && !isNaN(c.heading) && c.speed > 0.7 ? Math.round(c.heading) : (me.pos && me.pos.hdg), t: p.timestamp || Date.now() };
+    if (me.pos.spd == null && prev) { var sp = CD.drive.speedFrom(prev, me.pos, G.dist(prev, me.pos)); if (sp != null) me.pos.spd = sp; }
+    driveTick();
     if (!meMarker._map) meMarker.setLngLat([me.pos.lon, me.pos.lat]).addTo(map); else glide(meMarker, [me.pos.lon, me.pos.lat], 900);
     pose(meEl, me.pos.hdg, me.pos.spd != null && me.pos.spd > 2);
     $('btnLocate').classList.add('on');
     if (firstFix) { firstFix = false; if (!view) map.jumpTo({ center: [me.pos.lon, me.pos.lat], zoom: 15 }); sendLive(); }
     if (nav) navTick(); else if (me.follow) map.easeTo({ center: [me.pos.lon, me.pos.lat], duration: 500 });
   }
+  /* ---------------- speed + driving time ---------------- */
+  var drive = CD.drive.create({ speedLimit: profile && profile.spdLim != null ? profile.spdLim : 100, restAfterMin: profile && profile.restMin != null ? profile.restMin : 240 }, get('drive', null));
+  function driveTick() {
+    var v = me.pos.spd, b = $('speedo');
+    if (v != null && (v >= 3 || nav)) {
+      b.hidden = false; $('spdV').textContent = Math.round(v);
+      var lim = profile && profile.spdLim != null ? profile.spdLim : 100;
+      b.classList.toggle('over', lim > 0 && v > lim);
+      var dm = drive.drivingMin(me.pos.t); $('spdT').textContent = dm >= 1 ? '⏱ ' + CD.drive.fmtHM(dm) : '';
+    } else b.hidden = true;
+    drive.update({ spd: v, t: me.pos.t }).forEach(function (e) {
+      if (e.type === 'speed') alertCard('⚠️ Kecepatan Anda <b>' + e.spd + ' km/j</b>, di atas ' + e.limit + ' km/j. Kurangi kecepatan dan jaga jarak aman.' +
+        '<div class="note"><b>Aturan batas kecepatan</b> (PP 79/2013 Pasal 23): jalan tol paling tinggi 100 km/j, jalan antarkota 80 km/j, kawasan perkotaan 50 km/j, kawasan permukiman 30 km/j. Ikuti juga rambu di jalan.</div>', 'speed');
+      if (e.type === 'rest') alertCard('😴 Anda sudah berkendara <b>' + CD.drive.fmtHM(e.min) + '</b> tanpa istirahat. Berhentilah di tempat aman (rest area, SPBU) dan istirahat minimal <b>30 menit</b>.' +
+        '<div class="note"><b>Aturan istirahat</b> (UU No. 22/2009 tentang LLAJ, Pasal 90 ayat 3): pengemudi kendaraan bermotor umum setelah mengemudi 4 jam berturut-turut <b>wajib beristirahat paling singkat 30 menit</b>. Waktu kerja pengemudi paling lama 8 jam sehari (ayat 2). Aturan ini juga baik diikuti pengendara pribadi karena kantuk dan lelah adalah penyebab umum kecelakaan.</div>', 'rest');
+      if (e.type === 'rested') { var a = $('alertCard'); if (a.dataset.kind === 'rest') a.hidden = true; }
+    });
+    set('drive', drive.state());
+  }
+  /** A message card (no sound, no vibration) that stays until closed or replaced. */
+  function alertCard(html, kind) {
+    var a = $('alertCard'); a.dataset.kind = kind; $('alertText').innerHTML = html; a.hidden = false;
+    a.classList.toggle('rest', kind === 'rest');
+  }
+  $('alertOk').onclick = function () { $('alertCard').hidden = true; };
   function setFollow(on) {
     me.follow = on; $('btnLocate').classList.toggle('follow', on);
   }
@@ -451,6 +478,8 @@
       '<div class="field"><span>Pilih hewan laut Anda</span><div class="emojis" id="fEm">' + EMOJIS.map(function (e) { return '<button type="button" data-e="' + e + '" title="' + SEA_NAMES[e] + '" aria-label="' + SEA_NAMES[e] + '" class="' + (e === sel.e ? 'on' : '') + '">' + e + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><span>Warna</span><div class="colors" id="fCo">' + COLORS.map(function (c) { return '<button type="button" data-c="' + c + '" style="background:' + c + '" class="' + (c === sel.c ? 'on' : '') + '" aria-label="Warna ' + c + '"></button>'; }).join('') + '</div></div>' +
       '<label class="field"><span>Kendaraan utama (jadi pilihan awal rute & golongan tol)</span><select id="fVeh">' + VEHICLES.map(function (v) { return '<option value="' + v[0] + '"' + (vehOf(pr) === v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('') + '</select></label>' +
+      '<div class="row" style="gap:10px"><label class="field" style="flex:1;margin:0"><span>Peringatan kecepatan di atas</span><select id="fSpd">' + [[80, '80 km/j'], [100, '100 km/j'], [120, '120 km/j'], [0, 'Mati']].map(function (o) { return '<option value="' + o[0] + '"' + ((pr.spdLim != null ? pr.spdLim : 100) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="field" style="flex:1;margin:0"><span>Ingatkan istirahat setelah</span><select id="fRest">' + [[120, '2 jam'], [180, '3 jam'], [240, '4 jam (sesuai UU, bawaan)'], [0, 'Mati']].map(function (o) { return '<option value="' + o[0] + '"' + ((pr.restMin != null ? pr.restMin : 240) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>' +
       '<label class="check"><input type="checkbox" id="fShare"' + (pr.share ? ' checked' : '') + '><span><b>Tampilkan posisi saya di peta</b><br>Posisi Anda terlihat oleh <b>semua pengguna Cumie Darat yang online</b>. Matikan kapan saja.</span></label>' +
       (first ? '<div class="warn">Jangan bagikan posisi saat di rumah jika tidak ingin alamat Anda diketahui orang lain. Obrolan umum bisa dibaca semua pengguna; obrolan pribadi terenkripsi antar dua perangkat.</div>' :
         '<label class="check"><input type="checkbox" id="fOff"' + (pr.offline ? ' checked' : '') + '><span><b>Mode tidak terlihat</b><br>Putus dari jaringan: Anda tidak terlihat dan tidak menerima pesan.</span></label>') +
@@ -465,9 +494,9 @@
       if (name.length < 2) { toast('Isi nama panggilan (minimal 2 huruf).'); $('fName').focus(); return; }
       if (!$('fAge').checked) { toast('Centang pernyataan usia dulu.'); return; }
       var wasOff = profile && profile.offline;
-      profile = { name: name, e: sel.e, c: sel.c, veh: $('fVeh').value, gol: /^g\d$/.test($('fVeh').value) ? +$('fVeh').value.slice(1) : (pr.gol || 1), share: $('fShare').checked, offline: first ? false : $('fOff').checked };
+      profile = { name: name, e: sel.e, c: sel.c, spdLim: +$('fSpd').value, restMin: +$('fRest').value, veh: $('fVeh').value, gol: /^g\d$/.test($('fVeh').value) ? +$('fVeh').value.slice(1) : (pr.gol || 1), share: $('fShare').checked, offline: first ? false : $('fOff').checked };
       set('profile', profile); renderMeBtn(); closeModal();
-      mode = VEH_MODE[profile.veh] || 'car'; set('mode', mode);
+      mode = VEH_MODE[profile.veh] || 'car'; set('mode', mode); drive.set('speedLimit', profile.spdLim); drive.set('restAfterMin', profile.restMin);
       if (first) { boot(); return; }
       if (profile.offline && client) { sendBye(); client.stop(); client = null; updateNet(); }
       else if (!profile.offline && (wasOff || !client)) startLive();
