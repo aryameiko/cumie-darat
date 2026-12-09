@@ -7,6 +7,7 @@ Live: https://aryameiko.github.io/cumie-darat/
 ## Fitur (v0.2)
 - Peta darat (MapLibre GL + OpenFreeMap, data OpenStreetMap), tombol lokasi saya + mode ikuti.
 - Cari tempat/alamat (Photon), tekan lama di peta untuk memilih titik.
+- Rute titik ke titik (tombol 🧭): atur "Dari" dan "Ke" dengan posisi saat ini, pencarian, orang online, atau ketuk peta; tombol ⇅ untuk menukar.
 - Rute mobil, motor, sepeda, jalan kaki (Valhalla di valhalla1.openstreetmap.de; cadangan OSRM di routing.openstreetmap.de). Semua mode menghindari kapal ferry kecuali tidak ada jalan lain; motor menghindari tol, petunjuk belokan berbahasa Indonesia, mode navigasi dengan hitung ulang rute otomatis.
 - Semua pengguna online terlihat di peta (bisa disembunyikan di profil, atau mode tidak terlihat).
 - Obrolan umum + obrolan pribadi terenkripsi ujung-ke-ujung, kirim lokasi, blokir pengguna.
