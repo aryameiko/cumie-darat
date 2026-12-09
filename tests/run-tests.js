@@ -27,4 +27,18 @@ t('toll metres + estimate', () => {
   assert.equal(G.tollCost({ m: 0, stretches: 0 }), 0); assert.equal(G.rupiah(1234500), 'Rp 1.234.500');
 });
 t('motor/car exclude toll url', () => assert(/&exclude=toll$/.test(G.routeUrl('https://x', 'moto', { lat: 0, lon: 0 }, { lat: 1, lon: 1 }, { noToll: true }))));
+t('Valhalla motorcycle request avoids tolls, motorways and ferries', () => {
+  const u = decodeURIComponent(G.valhallaUrl('https://v', 'moto', { lat: -6.1, lon: 106.8 }, { lat: -6.2, lon: 106.9 }));
+  assert(/"costing":"motorcycle"/.test(u) && /"use_tolls":0/.test(u) && /"use_highways":0/.test(u) && /"use_ferry":0/.test(u));
+  assert(/"costing":"bicycle".*"use_ferry":0/.test(decodeURIComponent(G.valhallaUrl('https://v', 'bike', { lat: 0, lon: 0 }, { lat: 1, lon: 1 }))));
+});
+t('fromValhalla: shape, toll, ferry, Indonesian text', () => {
+  const r = G.fromValhalla({ trip: { status: 0, summary: { length: 3, time: 600, has_toll: true, has_ferry: false }, legs: [{ shape: '_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI', maneuvers: [
+    { type: 1, street_names: ['Jl. A'], length: 1, time: 100, begin_shape_index: 0 }, { type: 10, street_names: ['Tol B'], length: 1.5, time: 300, begin_shape_index: 1, toll: true },
+    { type: 28, street_names: ['Merak–Bakauheni'], length: 0.5, time: 200, begin_shape_index: 2, travel_type: 'ferry' }, { type: 4, length: 0, time: 0, begin_shape_index: 2 }] }] } });
+  assert.deepEqual(r.geometry.coordinates[0], [-120.2, 38.5]); assert.equal(r.distance, 3000); assert.deepEqual(r.toll, { m: 1500, stretches: 1 }); assert(r.hasFerry);
+  assert.equal(r.steps[1].text, 'Belok kanan ke Tol B'); assert.deepEqual(r.steps[1].maneuver.location, [-120.95, 40.7]); assert.equal(r.steps[3].text, 'Tiba di tujuan');
+  assert.equal(G.stepText(r.steps[2]), '⛴️ Naik kapal ferry (Merak–Bakauheni)');
+  assert.equal(G.fromValhalla({ trip: { status: 442 } }), null);
+});
 console.log(n + ' tests passed');

@@ -11,6 +11,7 @@
     style: 'https://tiles.openfreemap.org/styles/liberty',
     photon: 'https://photon.komoot.io',
     osrm: 'https://routing.openstreetmap.de',
+    valhalla: 'https://valhalla1.openstreetmap.de',
     publicCode: 'CUMIE-DARAT-PUBLIC-V1',
     relays: L.DEFAULT_RELAYS,
     liveEveryMs: 15000
@@ -189,18 +190,31 @@
     if (!nav) openSheet('<h2>Rute ke ' + esc(dest.name) + '</h2>' + modesHTML() + '<div class="sub">Menghitung rute ' + G.MODES[mode].label.toLowerCase() + '…</div>', 'route');
     wireModes(dest);
     var from = { lat: me.pos.lat, lon: me.pos.lon }, md = G.MODES[mode], gol = (profile && profile.gol) || 1;
-    function one(noToll) {
+    function osrm(noToll) {
       return fetchJSON(G.routeUrl(CFG.osrm, mode, from, dest, { noToll: noToll }), 20000).then(function (j) {
         if (!j || j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error(j && j.code || 'noroute');
-        var r = j.routes[0], steps = r.legs[0].steps, t = G.tollMetres(steps);
-        return { dest: dest, geometry: r.geometry, distance: r.distance, duration: r.duration * (md.factor || 1), steps: steps, toll: t, tollCost: G.tollCost(t, gol), noToll: !!noToll };
+        var r = j.routes[0], steps = r.legs[0].steps, ferry = false;
+        steps.forEach(function (st) {
+          st.toll = (st.intersections || []).some(function (x) { return x.classes && x.classes.indexOf('toll') >= 0; });
+          if (st.mode === 'ferry') { st.ferry = true; ferry = true; }
+          st.text = G.stepText(st);
+        });
+        return { geometry: r.geometry, distance: r.distance, duration: r.duration * (md.factor || 1), steps: steps, toll: G.tollMetres(steps), hasFerry: ferry, engine: 'osrm' };
+      });
+    }
+    function one(noToll) {
+      return fetchJSON(G.valhallaUrl(CFG.valhalla, mode, from, dest, { noToll: noToll }), 25000).then(function (j) {
+        var r = G.fromValhalla(j); if (!r) throw new Error('noroute'); return r;
+      }).catch(function () { return osrm(noToll); }).then(function (r) {
+        r.dest = dest; r.noToll = !!noToll; r.tollCost = G.tollCost(r.toll, gol);
+        if (mode === 'moto' && r.toll.m > 200) r.warnToll = true;
+        return r;
       });
     }
     var want = mode === 'car' ? [false, true] : mode === 'moto' ? [true] : [false];
     var seq = mode === 'car' && route && route.dest === dest && keepChoice ? (route.noToll ? [true] : [false]) : want;
     return Promise.all(seq.map(function (nt) { return one(nt).catch(function () { return null; }); })).then(function (rs) {
       var opts = rs.filter(Boolean);
-      if (!opts.length && mode === 'moto') { return one(false).then(function (r) { r.warnToll = true; return [r]; }); }
       return opts;
     }).then(function (opts) {
       if (!opts.length) throw new Error('noroute');
@@ -230,20 +244,22 @@
   }
   function optLabel(o) { return o.toll.m > 200 ? 'Lewat tol' : (o.noToll ? 'Tanpa tol' : 'Rute tercepat'); }
   function tollLine(o) {
-    if (o.toll.m <= 200) return mode === 'moto' ? '<div class="toll ok">🏍️ Rute motor tidak lewat jalan tol</div>' : '';
-    return '<div class="toll">🛣️ Lewat tol ±' + G.fmtDist(o.toll.m) + ' · perkiraan biaya <b>' + G.rupiah(o.tollCost) + '</b> (Gol. ' + ((profile && profile.gol) || 1) + ')</div>';
+    var ferry = o.hasFerry ? '<div class="toll">⛴️ Rute ini menyeberang dengan kapal ferry. Cek jadwal dan tiket kapal.</div>' : '';
+    if (o.toll.m <= 200) return (mode === 'moto' ? '<div class="toll ok">🏍️ Rute motor tidak lewat jalan tol</div>' : '') + ferry;
+    if (mode === 'moto') return '<div class="toll">⚠️ Tidak ditemukan rute motor tanpa tol. Motor dilarang masuk tol: ikuti rambu dan cari jalan lain.</div>' + ferry;
+    return '<div class="toll">🛣️ Lewat tol ±' + G.fmtDist(o.toll.m) + ' · perkiraan biaya <b>' + G.rupiah(o.tollCost) + '</b> (Gol. ' + ((profile && profile.gol) || 1) + ')</div>' + ferry;
   }
   function renderRoute() {
     var r = route, opts = r.options || [r];
     var alt = opts.length > 1 ? '<div class="opts">' + opts.map(function (o, i) {
       return '<button data-o="' + i + '" class="' + (o === r ? 'on' : '') + '"><b>' + optLabel(o) + '</b><span>' + G.fmtDur(o.duration) + ' · ' + G.fmtDist(o.distance) + '</span><span>' + (o.toll.m > 200 ? G.rupiah(o.tollCost) : 'Gratis') + '</span></button>';
     }).join('') + '</div>' : '';
-    var steps = r.steps.map(function (s) { var tl = (s.intersections || []).some(function (x) { return x.classes && x.classes.indexOf('toll') >= 0; }); return '<li><span>' + (tl ? '🛣️ ' : '') + esc(G.stepText(s)) + '</span><span class="d">' + (s.distance ? G.fmtDist(s.distance) : '') + '</span></li>'; }).join('');
+    var steps = r.steps.map(function (s) { var tl = s.toll && !s.ferry; return '<li><span>' + (tl ? '🛣️ ' : '') + esc(G.stepText(s)) + '</span><span class="d">' + (s.distance ? G.fmtDist(s.distance) : '') + '</span></li>'; }).join('');
     openSheet('<h2>Rute ke ' + esc(r.dest.name) + '</h2>' + modesHTML() + alt +
       '<div class="big">' + G.fmtDur(r.duration) + ' <small>(' + G.fmtDist(r.distance) + ')</small></div>' + tollLine(r) +
-      (r.warnToll ? '<div class="toll">⚠️ Server rute tidak bisa menghindari tol untuk rute ini. Periksa rambu: motor dilarang masuk tol.</div>' : '') +
+
       '<div class="row"><button class="btn primary" id="rGo">▶ Mulai</button><button class="btn" id="rBack">Kembali</button></div>' +
-      '<ol class="steps">' + steps + '</ol><p class="note">Rute dari OSRM / OpenStreetMap. Waktu tempuh perkiraan tanpa data kemacetan. Biaya tol hanya perkiraan (rata-rata ±Rp 1.000/km, tarif resmi per ruas bisa berbeda; ubah golongan di profil). Selalu patuhi rambu lalu lintas.</p>', 'route');
+      '<ol class="steps">' + steps + '</ol><p class="note">Rute dari ' + (r.engine === 'osrm' ? 'OSRM' : 'Valhalla') + ' (FOSSGIS) / OpenStreetMap. Waktu tempuh perkiraan tanpa data kemacetan. Biaya tol hanya perkiraan (rata-rata ±Rp 1.000/km, tarif resmi per ruas bisa berbeda; ubah golongan di profil). Selalu patuhi rambu lalu lintas.</p>', 'route');
     wireModes(r.dest);
     Array.prototype.forEach.call(document.querySelectorAll('#sheetBody .opts button'), function (b) { b.onclick = function () { route = opts[+b.dataset.o]; drawRoute(route); renderRoute(); }; });
     $('rGo').onclick = startNav;

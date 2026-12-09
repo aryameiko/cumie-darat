@@ -48,6 +48,7 @@
   var ORD = ['pertama', 'kedua', 'ketiga', 'keempat', 'kelima', 'keenam'];
   /** Indonesian instruction for one OSRM step. */
   function stepText(step) {
+    if (step && step.text) return step.text;
     var m = (step && step.maneuver) || {}, type = m.type, mod = m.modifier, road = step && (step.name || step.ref) || '';
     var on = road ? ' ke ' + road : '', along = road ? ' di ' + road : '';
     var turn = MOD[mod] || 'lanjutkan';
@@ -118,5 +119,80 @@
     }
     return best;
   }
-  return { tollMetres: tollMetres, tollCost: tollCost, rupiah: rupiah, TOLL: TOLL, dist: dist, bearing: bearing, fmtDist: fmtDist, fmtDur: fmtDur, ago: ago, stepText: stepText, MODES: MODES, routeUrl: routeUrl, distToLine: distToLine };
+  /* ---------- Valhalla (valhalla1.openstreetmap.de, FOSSGIS) ---------- */
+  var COSTING = { car: 'auto', moto: 'motorcycle', bike: 'bicycle', foot: 'pedestrian' };
+  /** Valhalla request. Ferries are strongly avoided for every mode; motorcycles avoid tolls and motorways (in Indonesia these are toll roads). */
+  function valhallaUrl(base, mode, a, b, opts) {
+    var c = COSTING[mode] || 'auto', co = { use_ferry: 0 };
+    if (c === 'auto') co.use_tolls = opts && opts.noToll ? 0 : 1;
+    if (c === 'motorcycle') { co.use_tolls = 0; co.use_highways = 0; }
+    if (c === 'bicycle') co.bicycle_type = 'Hybrid';
+    var req = { locations: [{ lat: +a.lat.toFixed(6), lon: +a.lon.toFixed(6) }, { lat: +b.lat.toFixed(6), lon: +b.lon.toFixed(6) }],
+      costing: c, costing_options: {}, directions_options: { units: 'kilometers', language: 'en-US' } };
+    req.costing_options[c] = co;
+    return base + '/route?json=' + encodeURIComponent(JSON.stringify(req));
+  }
+  /** Decode an encoded polyline (precision 6) to [[lon, lat], ...]. */
+  function decodePolyline6(str) {
+    var i = 0, lat = 0, lon = 0, out = [];
+    while (i < str.length) {
+      var r = 0, sh = 0, b;
+      do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+      lat += (r & 1) ? ~(r >> 1) : (r >> 1);
+      r = 0; sh = 0;
+      do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+      lon += (r & 1) ? ~(r >> 1) : (r >> 1);
+      out.push([lon / 1e6, lat / 1e6]);
+    }
+    return out;
+  }
+  /** Indonesian text for one Valhalla maneuver (type numbers from the Valhalla API reference). */
+  function valhallaText(m) {
+    var road = (m.street_names && m.street_names[0]) || (m.begin_street_names && m.begin_street_names[0]) || '';
+    var on = road ? ' ke ' + road : '', t = m.type;
+    switch (t) {
+      case 1: case 2: case 3: return 'Mulai' + (road ? ' dari ' + road : '');
+      case 4: return 'Tiba di tujuan';
+      case 5: return 'Tujuan ada di sebelah kanan';
+      case 6: return 'Tujuan ada di sebelah kiri';
+      case 7: case 8: case 22: return 'Lurus terus' + (road ? ' di ' + road : '');
+      case 9: return 'Serong kanan' + on;
+      case 10: return 'Belok kanan' + on;
+      case 11: return 'Belok tajam ke kanan' + on;
+      case 12: case 13: return 'Putar balik' + on;
+      case 14: return 'Belok tajam ke kiri' + on;
+      case 15: return 'Belok kiri' + on;
+      case 16: return 'Serong kiri' + on;
+      case 17: return 'Masuk jalur' + on;
+      case 18: return 'Ambil jalur kanan' + on;
+      case 19: return 'Ambil jalur kiri' + on;
+      case 20: return 'Keluar di kanan' + on;
+      case 21: return 'Keluar di kiri' + on;
+      case 23: return 'Tetap di kanan' + on;
+      case 24: return 'Tetap di kiri' + on;
+      case 25: case 37: case 38: return 'Bergabung' + on;
+      case 26: var ex = m.roundabout_exit_count; return 'Masuk bundaran' + (ex ? ' dan ambil keluar ' + (ORD[ex - 1] || 'ke-' + ex) : '') + on;
+      case 27: return 'Keluar bundaran' + on;
+      case 28: return '⛴️ Naik kapal ferry' + (road ? ' (' + road + ')' : '');
+      case 29: return 'Turun dari kapal ferry' + on;
+      case 40: return 'Naik/turun tangga' + on;
+      default: return m.instruction || ('Lanjutkan' + on);
+    }
+  }
+  /** Convert a Valhalla response to the route shape the app uses. */
+  function fromValhalla(j) {
+    var trip = j && j.trip; if (!trip || trip.status !== 0 || !trip.legs || !trip.legs[0]) return null;
+    var leg = trip.legs[0], coords = decodePolyline6(leg.shape), toll = 0, stretches = 0, prev = false, ferry = false;
+    var steps = (leg.maneuvers || []).map(function (m) {
+      var isFerry = m.type === 28 || m.travel_type === 'ferry' || !!m.ferry; if (isFerry) ferry = true;
+      if (m.toll) { toll += m.length * 1000; if (!prev) stretches++; } prev = !!m.toll;
+      var loc = coords[Math.min(m.begin_shape_index || 0, coords.length - 1)];
+      return { distance: m.length * 1000, duration: m.time, name: (m.street_names || [])[0] || '', toll: !!m.toll, ferry: isFerry,
+        maneuver: { location: loc, vtype: m.type }, text: valhallaText(m) };
+    });
+    return { geometry: { type: 'LineString', coordinates: coords }, distance: trip.summary.length * 1000, duration: trip.summary.time, steps: steps,
+      toll: { m: toll, stretches: stretches }, hasToll: !!trip.summary.has_toll, hasFerry: !!trip.summary.has_ferry || ferry, engine: 'valhalla' };
+  }
+
+  return { valhallaUrl: valhallaUrl, decodePolyline6: decodePolyline6, valhallaText: valhallaText, fromValhalla: fromValhalla, tollMetres: tollMetres, tollCost: tollCost, rupiah: rupiah, TOLL: TOLL, dist: dist, bearing: bearing, fmtDist: fmtDist, fmtDur: fmtDur, ago: ago, stepText: stepText, MODES: MODES, routeUrl: routeUrl, distToLine: distToLine };
 });

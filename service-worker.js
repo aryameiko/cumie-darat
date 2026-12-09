@@ -1,5 +1,5 @@
 /* Cumie Darat service worker: keeps the app shell available offline. Map tiles, search and routes always come from the network. */
-var CACHE_VERSION = 'cd-v0.2.0';
+var CACHE_VERSION = 'cd-v0.2.1';
 var SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/core/geo.js', 'js/core/live.js', 'vendor/nostr-crypto.js',
   'vendor/maplibre/maplibre-gl-csp.js', 'vendor/maplibre/maplibre-gl-csp-worker.js', 'vendor/maplibre/maplibre-gl.css', 'manifest.json',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
