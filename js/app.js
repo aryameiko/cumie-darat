@@ -20,6 +20,10 @@
   var EMOJIS = ['🦑', '🐙', '🦈', '🐟', '🐠', '🐡', '🐬', '🐳', '🐋', '🦀', '🦞', '🦐', '🦪', '🐢', '🦭', '🪼', '🐚', '🐧'];
   var SEA_NAMES = { '🦑': 'Cumi', '🐙': 'Gurita', '🦈': 'Hiu', '🐟': 'Ikan', '🐠': 'Ikan tropis', '🐡': 'Buntal', '🐬': 'Lumba-lumba', '🐳': 'Paus', '🐋': 'Paus biru',
     '🦀': 'Kepiting', '🦞': 'Lobster', '🦐': 'Udang', '🦪': 'Tiram', '🐢': 'Penyu', '🦭': 'Anjing laut', '🪼': 'Ubur-ubur', '🐚': 'Kerang', '🐧': 'Penguin' };
+  var VEHICLES = [['moto', '🏍️ Motor'], ['g1', '🚗 Mobil · Gol. I: sedan, jip, pikap kecil, bus kecil'], ['g2', '🚚 Truk · Gol. II: 2 gandar'], ['g3', '🚚 Truk · Gol. III: 3 gandar'],
+    ['g4', '🚛 Truk · Gol. IV: 4 gandar'], ['g5', '🚛 Truk · Gol. V: 5 gandar atau lebih'], ['bike', '🚲 Sepeda'], ['foot', '🚶 Jalan kaki']];
+  var VEH_MODE = { moto: 'moto', bike: 'bike', foot: 'foot', g1: 'car', g2: 'car', g3: 'car', g4: 'car', g5: 'car' };
+  function vehOf(pr) { return pr.veh || (pr.gol ? 'g' + pr.gol : 'moto'); }
   function seaEmoji(e) { return EMOJIS.indexOf(e) >= 0 ? e : '🐟'; }
   var COLORS = ['#0e7c86', '#1a73e8', '#8e44ad', '#e84393', '#d63031', '#e67e22', '#f1c40f', '#27ae60', '#2d3436', '#6d4c41'];
 
@@ -326,14 +330,14 @@
       '<label class="field"><span>Nama panggilan</span><input type="text" id="fName" maxlength="30" value="' + esc(pr.name) + '" placeholder="mis. Arya"></label>' +
       '<div class="field"><span>Pilih hewan laut Anda</span><div class="emojis" id="fEm">' + EMOJIS.map(function (e) { return '<button type="button" data-e="' + e + '" title="' + SEA_NAMES[e] + '" aria-label="' + SEA_NAMES[e] + '" class="' + (e === sel.e ? 'on' : '') + '">' + e + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><span>Warna</span><div class="colors" id="fCo">' + COLORS.map(function (c) { return '<button type="button" data-c="' + c + '" style="background:' + c + '" class="' + (c === sel.c ? 'on' : '') + '" aria-label="Warna ' + c + '"></button>'; }).join('') + '</div></div>' +
-      '<label class="field"><span>Golongan kendaraan (untuk perkiraan biaya tol)</span><select id="fGol">' + [[1, 'Gol. I: sedan, jip, pikap kecil, bus kecil'], [2, 'Gol. II: truk 2 gandar'], [3, 'Gol. III: truk 3 gandar'], [4, 'Gol. IV: truk 4 gandar'], [5, 'Gol. V: truk 5 gandar atau lebih']].map(function (g) { return '<option value="' + g[0] + '"' + ((pr.gol || 1) === g[0] ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="field"><span>Kendaraan utama (jadi pilihan awal rute & golongan tol)</span><select id="fVeh">' + VEHICLES.map(function (v) { return '<option value="' + v[0] + '"' + (vehOf(pr) === v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="check"><input type="checkbox" id="fShare"' + (pr.share ? ' checked' : '') + '><span><b>Tampilkan posisi saya di peta</b><br>Posisi Anda terlihat oleh <b>semua pengguna Cumie Darat yang online</b>. Matikan kapan saja.</span></label>' +
       (first ? '<div class="warn">Jangan bagikan posisi saat di rumah jika tidak ingin alamat Anda diketahui orang lain. Obrolan umum bisa dibaca semua pengguna; obrolan pribadi terenkripsi antar dua perangkat.</div>' :
         '<label class="check"><input type="checkbox" id="fOff"' + (pr.offline ? ' checked' : '') + '><span><b>Mode tidak terlihat</b><br>Putus dari jaringan: Anda tidak terlihat dan tidak menerima pesan.</span></label>') +
       '<label class="check"><input type="checkbox" id="fAge"' + (first ? '' : ' checked') + '><span>Saya berusia 13 tahun ke atas dan akan sopan di obrolan.</span></label>' +
       '<div class="row"><button class="btn primary" id="fSave">' + (first ? 'Mulai' : 'Simpan') + '</button>' + (first ? '' : '<button class="btn" id="fCancel">Batal</button>') + '</div>' +
       (first ? '' : '<hr><div class="row"><button class="btn danger" id="fWipe">Hapus data di perangkat ini</button></div>' +
-        '<p class="note">ID perangkat: ' + esc(myPub ? L.shortId(myPub) : '–') + '<br>Peta © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">kontributor OpenStreetMap</a>. Pencarian: Photon (komoot). Rute: OSRM (FOSSGIS). Obrolan: relay Nostr publik.</p>'));
+        '<p class="note">ID perangkat: ' + esc(myPub ? L.shortId(myPub) : '–') + '<br>Peta © <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">kontributor OpenStreetMap</a>. Pencarian: Photon (komoot). Rute: Valhalla (FOSSGIS), cadangan OSRM. Obrolan: relay Nostr publik.</p>'));
     $('fEm').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; sel.e = b.dataset.e; Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); };
     $('fCo').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; sel.c = b.dataset.c; Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); }); };
     $('fSave').onclick = function () {
@@ -341,8 +345,9 @@
       if (name.length < 2) { toast('Isi nama panggilan (minimal 2 huruf).'); $('fName').focus(); return; }
       if (!$('fAge').checked) { toast('Centang pernyataan usia dulu.'); return; }
       var wasOff = profile && profile.offline;
-      profile = { name: name, e: sel.e, c: sel.c, gol: +$('fGol').value || 1, share: $('fShare').checked, offline: first ? false : $('fOff').checked };
+      profile = { name: name, e: sel.e, c: sel.c, veh: $('fVeh').value, gol: /^g\d$/.test($('fVeh').value) ? +$('fVeh').value.slice(1) : (pr.gol || 1), share: $('fShare').checked, offline: first ? false : $('fOff').checked };
       set('profile', profile); renderMeBtn(); closeModal();
+      mode = VEH_MODE[profile.veh] || 'car'; set('mode', mode);
       if (first) { boot(); return; }
       if (profile.offline && client) { sendBye(); client.stop(); client = null; updateNet(); }
       else if (!profile.offline && (wasOff || !client)) startLive();
