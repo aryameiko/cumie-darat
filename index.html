@@ -2,64 +2,17 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' https://tiles.openfreemap.org https://photon.komoot.io https://routing.openstreetmap.de https://valhalla1.openstreetmap.de wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
-  <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="theme-color" content="#0e7c86">
-  <meta name="description" content="Cumie Darat: peta, pencarian tempat, rute, dan chat dengan posisi teman secara langsung.">
-  <title>Cumie Darat</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
-  <link rel="stylesheet" href="css/app.css?v=0.4.1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="refresh" content="1; url=https://aryameiko.github.io/Meiko/darat/">
+  <title>Cumie Darat sekarang bagian dari CUMIE</title>
+  <link rel="canonical" href="https://aryameiko.github.io/Meiko/darat/">
 </head>
-<body>
-  <div id="map" aria-label="Peta"></div>
-
-  <header class="top">
-    <button id="btnMe" class="avatar-btn" aria-label="Profil dan pengaturan"></button>
-    <div class="search" id="topCard">
-      <div class="od">
-        <div class="odcol">
-          <div class="odf"><span>Dari</span><input id="qFrom" type="text" placeholder="📍 Posisi saat ini" autocomplete="off" enterkeyhint="search" aria-label="Lokasi awal"><button id="qFromClear" class="icon" aria-label="Kembali ke posisi saat ini" hidden>✕</button></div>
-          <div class="odf"><span>Ke</span><input id="q" type="text" placeholder="Cari tujuan atau alamat" autocomplete="off" enterkeyhint="search" aria-label="Tujuan"><button id="qClear" class="icon" aria-label="Hapus tujuan" hidden>✕</button></div>
-        </div>
-        <button id="qSwap" class="icon odsw" aria-label="Tukar lokasi awal dan tujuan" title="Tukar">⇅</button>
-      </div>
-      <div class="modes" id="topModes"></div>
-      <ul id="results" class="results" role="listbox" hidden></ul>
-    </div>
-  </header>
-
-  <div id="navBanner" class="nav-banner" hidden>
-    <div class="nb-main"><span id="nbDist"></span><span id="nbText"></span></div>
-    <div class="nb-sub"><span id="nbLeft"></span><button id="nbStop" class="link">Selesai</button></div>
-  </div>
-
-  <div class="fabs">
-    <button id="btnPeople" class="chip" aria-label="Orang online">👥 <span id="peopleN">0</span> online</button>
-    <button id="btnChat" class="fab" aria-label="Obrolan">💬<span id="chatBadge" class="badge" hidden></span></button>
-    <button id="btnLocate" class="fab" aria-label="Lokasi saya">◎</button>
-  </div>
-  <div id="netState" class="net" hidden></div>
-  <div id="speedo" class="speedo" hidden aria-live="off"><b id="spdV">0</b><span>km/j</span><small id="spdT"></small></div>
-  <div id="alertCard" class="alert-card" hidden role="status"><div id="alertText"></div><button id="alertOk" class="btn">OK</button></div>
-
-  <section id="sheet" class="sheet" hidden aria-live="polite">
-    <div class="grab" id="sheetGrab"></div>
-    <button id="sheetClose" class="icon close" aria-label="Tutup">✕</button>
-    <div id="sheetBody"></div>
-  </section>
-
-  <div id="modal" class="modal" hidden><div class="modal-card" id="modalBody"></div></div>
-  <div id="toast" class="toast" hidden></div>
-
-  <script src="vendor/maplibre/maplibre-gl-csp.js"></script>
-  <script src="vendor/nostr-crypto.js"></script>
-  <script src="js/core/geo.js?v=0.4.1"></script>
-  <script src="js/core/live.js?v=0.4.1"></script>
-  <script src="js/core/drive.js?v=0.4.1"></script>
-  <script src="js/app.js?v=0.4.1"></script>
+<body style="font-family:system-ui,sans-serif;text-align:center;padding:48px 20px;color:#1d2630">
+  <h1 style="font-size:22px">Cumie Darat sekarang bagian dari CUMIE 🦑</h1>
+  <p>Peta, rute, dan posisi teman kini ada di <b>CUMIE → Navigasi Darat</b>, satu aplikasi dengan Navigasi Laut, Ibadah, dan Chat.</p>
+  <p><a href="https://aryameiko.github.io/Meiko/darat/" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#0e7c86;color:#fff;text-decoration:none;font-weight:700">Buka CUMIE</a></p>
+  <p style="color:#666;font-size:14px">Jika Cumie Darat terpasang di layar utama, hapus ikonnya lalu pasang CUMIE dari halaman yang baru.</p>
+  <script src="redirect.js"></script>
 </body>
 </html>

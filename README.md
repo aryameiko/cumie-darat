@@ -1,4 +1,6 @@
-# Cumie Darat 🦑
+# Cumie Darat 🦑 → sekarang CUMIE Navigasi Darat
+
+Cumie Darat sudah digabung ke **CUMIE** (repo aryameiko/meiko, folder `darat/`). Situs ini hanya mengarahkan ke https://aryameiko.github.io/Meiko/darat/. Kode di bawah adalah versi terakhir sebelum digabung (v0.4.1).
 
 Aplikasi peta (PWA) seperti peta navigasi biasa, ditambah **obrolan** dan **posisi semua pengguna yang sedang online**.
 
